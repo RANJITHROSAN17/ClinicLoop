@@ -1,0 +1,27 @@
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+
+# Local databases and SQLite sidecars
+data/*.sqlite*
+data/*.sqlite3
+data/*.db
+
+# Dependencies, build output, caches, and coverage
+node_modules/
+dist/
+coverage/
+.nyc_output/
+.cache/
+.npm/
+
+# Logs and generated OS/editor files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+.vscode/
+.idea/
