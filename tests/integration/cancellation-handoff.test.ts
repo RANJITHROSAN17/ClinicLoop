@@ -5,9 +5,11 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { openDatabase } from '../../src/db/connection.js';
 import { seedDatabase } from '../../src/db/seed.js';
+import { expireWaitlistOffers } from '../../src/domain/waitlist.js';
 import { createApp } from '../../src/server/app.js';
 import { createHttpServer, type ClinicLoopHttpServer } from '../../src/server/http.js';
 import { MockSmsTransport } from '../../src/services/twilio-sms.js';
+import { OutboxDispatcher } from '../../src/services/outbox.js';
 import { MockProvider } from '../../src/agent/llm.js';
 import { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -88,7 +90,11 @@ function createSeededFixture(options: { failNextSms?: boolean; secondWaitlist?: 
 
   const provider = new MockSmsTransport();
   if (options.failNextSms) provider.failNext();
-  const app = createApp({ database, provider: new MockProvider(), smsTransport: provider });
+  // Quiet dispatcher: mock dispatch logs one line per message; assertions cover outcomes.
+  const outboxDispatcher = new OutboxDispatcher(database, provider, {
+    logger: { info: () => undefined, warn: () => undefined },
+  });
+  const app = createApp({ database, provider: new MockProvider(), smsTransport: provider, outboxDispatcher });
   const server = createHttpServer(app);
   return {
     database, databasePath, ownerPhone: appointment.ownerPhone, appointmentId: appointment.appointmentId,
@@ -281,6 +287,33 @@ describe('M4 cancellation-to-waitlist SMS handoff', () => {
       expect(nextOffer).toMatchObject({ status: 'queued', smsStatus: 'queued', phone: '+12125550100' });
       expect(fixture.database.prepare('SELECT status FROM slots WHERE id = ?').get(fixture.slotId)).toEqual({ status: 'held' });
       expect(fixture.database.prepare('SELECT status FROM waitlist WHERE id = ?').get(fixture.waitlistId)).toEqual({ status: 'expired' });
+    } finally {
+      await dispose(fixture, local, socket);
+    }
+  });
+
+  it('replies plainly when the sender claims an offer that a prior cleanup already expired', async () => {
+    setM4Environment();
+    const fixture = createSeededFixture();
+    const local = await listen(fixture.server);
+    let socket: WebSocket | undefined;
+    try {
+      const cancelled = await cancelSeededAppointment(fixture, local.wsUrl);
+      socket = cancelled.socket;
+      // Simulate a concurrent mutation expiring the offer before the SMS reply arrives.
+      fixture.database.prepare('UPDATE waitlist_offers SET expires_at_utc = ? WHERE id = ?')
+        .run(new Date(Date.now() - 1_000).toISOString(), cancelled.offerId);
+      const cleanup = expireWaitlistOffers(fixture.database, new Date());
+      expect(cleanup.expiredOfferIds).toContain(cancelled.offerId);
+      expect(fixture.database.prepare('SELECT status FROM waitlist_offers WHERE id = ?').get(cancelled.offerId)).toEqual({ status: 'expired' });
+
+      const sentBefore = fixture.provider.sentMessages.length;
+      const reply = await postInboundSms(local.httpUrl, { from: fixture.waitlistPhone, body: `YES ${cancelled.code}` });
+      expect(reply.status).toBe(200);
+      expect(await reply.text()).toContain('expired');
+      expect(fixture.database.prepare('SELECT status FROM waitlist_offers WHERE id = ?').get(cancelled.offerId)).toEqual({ status: 'expired' });
+      expect(fixture.database.prepare("SELECT COUNT(*) AS count FROM appointments WHERE slot_id = ? AND status = 'booked'").get(fixture.slotId)).toEqual({ count: 0 });
+      expect(fixture.provider.sentMessages).toHaveLength(sentBefore);
     } finally {
       await dispose(fixture, local, socket);
     }

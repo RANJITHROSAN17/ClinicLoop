@@ -40,6 +40,9 @@ function getSignatureHeader(value: string | string[] | undefined): string | unde
   return Array.isArray(value) ? value[0] : value;
 }
 
+/** Interval between WebSocket keepalive pings; a connection that misses two pings is dropped. */
+const WS_PING_INTERVAL_MS = 30_000;
+
 export function createHttpServer(app: Express): ClinicLoopHttpServer {
   // Reject the production bypass as soon as a server is assembled, not only on a request.
   signatureBypassEnabled();
@@ -47,9 +50,27 @@ export function createHttpServer(app: Express): ClinicLoopHttpServer {
   const websocketServer = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false });
   const context = app.locals.clinicLoop as ClinicLoopAppContext | undefined;
   if (!context) throw new Error('ClinicLoop application context is missing.');
+  const keepAliveIntervals = new Set<NodeJS.Timeout>();
 
   websocketServer.on('connection', (socket, request) => {
     handleConversationRelayConnection(socket, request, context);
+    // Half-open Relay connections (idle caller, dropped network) would otherwise
+    // linger forever; ping/pong reaps them and keeps the session registry honest.
+    let alive = true;
+    socket.on('pong', () => { alive = true; });
+    const interval = setInterval(() => {
+      if (!alive) {
+        socket.terminate();
+        return;
+      }
+      alive = false;
+      socket.ping();
+    }, WS_PING_INTERVAL_MS);
+    keepAliveIntervals.add(interval);
+    socket.on('close', () => {
+      clearInterval(interval);
+      keepAliveIntervals.delete(interval);
+    });
   });
 
   server.on('upgrade', (request, socket, head) => {
@@ -81,7 +102,11 @@ export function createHttpServer(app: Express): ClinicLoopHttpServer {
   server.on('clientError', (_error, socket) => {
     rejectUpgrade(socket, 400, 'Bad Request');
   });
-  server.on('close', () => websocketServer.close());
+  server.on('close', () => {
+    for (const interval of keepAliveIntervals) clearInterval(interval);
+    keepAliveIntervals.clear();
+    websocketServer.close();
+  });
   return { server, websocketServer };
 }
 

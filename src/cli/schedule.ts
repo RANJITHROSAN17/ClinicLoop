@@ -20,27 +20,31 @@ interface WaitlistView {
   created_at_utc: string;
 }
 
+// Constructed once per process so the watch-mode refresh does not rebuild formatters.
+const scheduleTimeFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: CLINIC_TIMEZONE,
+  weekday: 'short',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h12',
+  timeZoneName: 'short',
+});
+const timeZoneNameFormatter = new Intl.DateTimeFormat('en', { timeZone: CLINIC_TIMEZONE, timeZoneName: 'short' });
+const cachedTimeZoneLabel = CLINIC_TIMEZONE === 'Asia/Kolkata'
+  ? 'IST'
+  : (timeZoneNameFormatter.formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? CLINIC_TIMEZONE);
+
 function timeZoneLabel(): string {
-  if (CLINIC_TIMEZONE === 'Asia/Kolkata') return 'IST';
-  return new Intl.DateTimeFormat('en', { timeZone: CLINIC_TIMEZONE, timeZoneName: 'short' })
-    .formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? CLINIC_TIMEZONE;
+  return cachedTimeZoneLabel;
 }
 
 function formatClinicTime(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return 'INVALID TIMESTAMP';
-  const formatter = new Intl.DateTimeFormat('en-IN', {
-    timeZone: CLINIC_TIMEZONE,
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h12',
-    timeZoneName: 'short',
-  });
-  const parts = formatter.formatToParts(date);
+  const parts = scheduleTimeFormatter.formatToParts(date);
   const dateTime = parts.filter((part) => part.type !== 'timeZoneName').map((part) => part.value).join('').trim();
   return `${dateTime} ${timeZoneLabel()}`;
 }

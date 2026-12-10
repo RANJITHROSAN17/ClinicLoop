@@ -1,6 +1,7 @@
 import express, { type Express, type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { openDatabase } from '../db/connection.js';
+import { cachedStatement } from '../db/statements.js';
 import { SchedulingService } from '../domain/scheduling.js';
 import { ToolRegistry } from '../tools/registry.js';
 import { AgentOrchestrator } from '../agent/orchestrator.js';
@@ -59,8 +60,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.disable('x-powered-by');
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
   app.get('/healthz', (_request: Request, response: Response) => {
-    const queued = database.prepare("SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'queued'").get() as { count: number };
-    const failed = database.prepare("SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'failed'").get() as { count: number };
+    const queued = cachedStatement(database, "SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'queued'").get() as { count: number };
+    const failed = cachedStatement(database, "SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'failed'").get() as { count: number };
     response.status(200).json({
       ok: true, service: 'clinicloop', agentMode: provider.mode,
       smsMode: smsTransport.mode, smsOutbox: { queued: queued.count, failed: failed.count },

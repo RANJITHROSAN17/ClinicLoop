@@ -42,12 +42,15 @@ function hashClaimCode(code: string): string {
   return createHash('sha256').update(code, 'utf8').digest('hex');
 }
 
+// Constructed once per process; Intl.DateTimeFormat instances are expensive to build.
+const clinicOfferFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: CLINIC_TIMEZONE,
+  weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+  hourCycle: 'h12',
+});
+
 function formatClinicTime(timestamp: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: CLINIC_TIMEZONE,
-    weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h12',
-  }).format(new Date(timestamp));
+  return clinicOfferFormatter.format(new Date(timestamp));
 }
 
 function createClaimCode(): string {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { cachedStatement } from '../db/statements.js';
 import { maskPhone, type SmsSendResult, type SmsTransport } from './twilio-sms.js';
 
 interface OutboxRow {
@@ -60,7 +61,7 @@ export class OutboxDispatcher {
 
   async dispatchQueued(limit = 100): Promise<DispatchSummary> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError('Dispatch limit must be from 1 to 500.');
-    const rows = this.#database.prepare(`
+    const rows = cachedStatement(this.#database, `
       SELECT id, idempotency_key, to_phone_e164, body, message_type, status, provider_message_sid, attempt_count
       FROM sms_outbox WHERE status = 'queued'
       ORDER BY created_at_utc ASC, rowid ASC LIMIT ?
@@ -83,7 +84,7 @@ export class OutboxDispatcher {
           idempotencyKey: claimed.idempotency_key,
         });
       } catch {
-        this.#database.prepare(`
+        cachedStatement(this.#database, `
           UPDATE sms_outbox
           SET status = 'failed', provider_message_sid = NULL
           WHERE id = ? AND status = 'queued' AND provider_message_sid = ?
@@ -96,7 +97,7 @@ export class OutboxDispatcher {
       try {
         const markSent = this.#database.transaction(() => {
           const isMock = result.mode === 'mock';
-          const updated = this.#database.prepare(`
+          const updated = cachedStatement(this.#database, `
             UPDATE sms_outbox
             SET status = ?, provider_message_sid = ?, sent_at_utc = ?
             WHERE id = ? AND status = 'queued' AND provider_message_sid = ?
@@ -109,7 +110,7 @@ export class OutboxDispatcher {
           );
           if (updated.changes === 1 && !isMock && claimed.message_type === 'waitlist_offer' && claimed.idempotency_key.startsWith('waitlist-offer:')) {
             const offerId = claimed.idempotency_key.slice('waitlist-offer:'.length);
-            this.#database.prepare("UPDATE waitlist_offers SET status = 'sent' WHERE id = ? AND status = 'queued'").run(offerId);
+            cachedStatement(this.#database, "UPDATE waitlist_offers SET status = 'sent' WHERE id = ? AND status = 'queued'").run(offerId);
           }
           return updated.changes;
         });
@@ -134,7 +135,7 @@ export class OutboxDispatcher {
   /** Explicit manual retry; keeps the idempotency key and prior attempt count. */
   retryFailed(id: string): boolean {
     if (typeof id !== 'string' || !id.trim()) throw new TypeError('Outbox message ID is required.');
-    const result = this.#database.prepare(`
+    const result = cachedStatement(this.#database, `
       UPDATE sms_outbox SET status = 'queued', provider_message_sid = NULL
       WHERE id = ? AND status = 'failed'
     `).run(id.trim());
@@ -146,7 +147,7 @@ export class OutboxDispatcher {
     const nowMs = now.getTime();
     const leaseToken = `PROCESSING:${nowMs}:${randomUUID()}`;
     const tx = this.#database.transaction(() => {
-      const current = this.#database.prepare(`
+      const current = cachedStatement(this.#database, `
         SELECT id, idempotency_key, to_phone_e164, body, message_type, status, provider_message_sid, attempt_count
         FROM sms_outbox WHERE id = ?
       `).get(id) as OutboxRow | undefined;
@@ -160,7 +161,7 @@ export class OutboxDispatcher {
           if (started === null || nowMs - started < this.#leaseMs) return null;
         }
       }
-      const updated = this.#database.prepare(`
+      const updated = cachedStatement(this.#database, `
         UPDATE sms_outbox
         SET provider_message_sid = ?, attempt_count = attempt_count + 1
         WHERE id = ? AND status = 'queued' AND provider_message_sid IS ?

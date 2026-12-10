@@ -167,17 +167,11 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
     }
 
     if (live.length === 0) {
-      const expired = matchingOffers(dependencies.database, from, hash, ['queued', 'sent'])
-        .filter((offer) => Date.parse(offer.expires_at_utc) <= now.getTime());
-      if (expired.length > 0) {
-        try {
-          const cleanup = expireSpecificOffer(dependencies.database, expired[0]!.id, now);
-          await dependencies.outboxDispatcher.dispatchQueued();
-          console.info(`Expired waitlist offer(s) cleaned count=${cleanup.expiredOfferIds.length} from=${maskPhone(from)}.`);
-        } catch (error) {
-          const detail = error instanceof Error ? error.message.replace(/[\r\n]/g, ' ').slice(0, 180) : 'unknown error';
-          console.warn(`Waitlist expiry cleanup failed from=${maskPhone(from)} reason=${detail}.`);
-        }
+      // No queued/sent offer matches this sender and code. If a prior cleanup or a
+      // concurrent mutation already marked it expired, tell the sender plainly
+      // instead of replying with silence; expiry cleanup itself needs no repeat.
+      const alreadyExpired = matchingOffers(dependencies.database, from, hash, ['expired']);
+      if (alreadyExpired.length > 0) {
         reply(response, 'That waitlist offer has expired. A new offer may arrive if another matching slot becomes available.');
         return;
       }

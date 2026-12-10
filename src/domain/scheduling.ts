@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { CLINIC_NAME, CLINIC_TIMEZONE } from '../config.js';
+import { cachedStatement } from '../db/statements.js';
 import { ClinicLoopError } from './errors.js';
 import {
   ConfirmationChallengeStore,
   normalizePhoneE164,
-  normalizeRfc3339Utc,
   normalizeTimeWindow,
   parseAppointmentType,
-  requireFutureTimestamp,
   type AppointmentType,
   type ConfirmationAction,
   type ConfirmationTarget,
@@ -111,12 +110,15 @@ interface AppointmentRow {
   ends_at_utc: string;
 }
 
+// Constructed once per process; Intl.DateTimeFormat instances are expensive to build.
+const clinicTimeFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: CLINIC_TIMEZONE,
+  weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h12',
+});
+
 function formatClinicTime(timestamp: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: CLINIC_TIMEZONE,
-    weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h12',
-  }).format(new Date(timestamp));
+  return clinicTimeFormatter.format(new Date(timestamp));
 }
 
 function requireId(value: unknown, name: string): string {
@@ -150,14 +152,14 @@ function isConstraintError(error: unknown): boolean {
 }
 
 function slotById(database: Database.Database, slotId: string): SlotRow | undefined {
-  return database.prepare(`
+  return cachedStatement(database, `
     SELECT id, appointment_type, starts_at_utc, ends_at_utc, status
     FROM slots WHERE id = ?
   `).get(slotId) as SlotRow | undefined;
 }
 
 function appointmentById(database: Database.Database, appointmentId: string): AppointmentRow | undefined {
-  return database.prepare(`
+  return cachedStatement(database, `
     SELECT a.id, a.slot_id, a.patient_phone_e164, a.appointment_type, a.status,
            s.starts_at_utc, s.ends_at_utc
     FROM appointments AS a JOIN slots AS s ON s.id = a.slot_id
@@ -208,7 +210,7 @@ export class SchedulingService {
     if (!Number.isInteger(limit) || limit < 1 || limit > 25) {
       throw new ClinicLoopError('VALIDATION_ERROR', 'limit must be an integer from 1 to 25.');
     }
-    const slots = this.database.prepare(`
+    const slots = cachedStatement(this.database, `
       SELECT id AS slotId, appointment_type AS appointmentType,
              starts_at_utc AS startsAtUtc, ends_at_utc AS endsAtUtc, status
       FROM slots
@@ -518,12 +520,4 @@ export class SchedulingService {
     }
     return { ...offer, dispatchStatus: offer.outboxId ? 'queued' : 'not_queued' };
   }
-}
-
-export function validateAppointmentTimestamp(value: unknown, now = new Date()): string {
-  return requireFutureTimestamp(value, now, 'appointment time');
-}
-
-export function normalizeAppointmentTimestamp(value: unknown): string {
-  return normalizeRfc3339Utc(value, 'appointment time');
 }

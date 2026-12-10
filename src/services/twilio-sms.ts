@@ -51,6 +51,9 @@ export class MockSmsTransport implements SmsTransport {
   }
 }
 
+/** Hard ceiling for one provider request so a hung call cannot block the outbox queue. */
+const SEND_TIMEOUT_MS = 20_000;
+
 export class TwilioSmsTransport implements SmsTransport {
   readonly mode = 'twilio' as const;
   readonly #client: ReturnType<typeof twilio>;
@@ -68,12 +71,26 @@ export class TwilioSmsTransport implements SmsTransport {
     if (typeof message.body !== 'string' || message.body.trim().length === 0 || message.body.length > 1600) {
       throw new Error('SMS body must contain 1 to 1600 characters.');
     }
-    const sent = await this.#client.messages.create({
+    const request = this.#client.messages.create({
       to,
       from: this.#from,
       body: message.body,
     });
-    return { providerMessageSid: sent.sid, mode: this.mode };
+    // A hung provider request must not stall the outbox loop or the caller's turn.
+    // If this timeout wins, the outbox records a failed attempt; a very late
+    // provider success is reconciled by operator retry rather than auto-resend.
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`SMS provider did not respond within ${SEND_TIMEOUT_MS / 1000} seconds.`)), SEND_TIMEOUT_MS);
+    });
+    try {
+      const sent = await Promise.race([request, timeout]);
+      return { providerMessageSid: sent.sid, mode: this.mode };
+    } finally {
+      if (timer) clearTimeout(timer);
+      // Prevent an unhandled rejection if the provider answers after the timeout won.
+      request.catch(() => undefined);
+    }
   }
 }
 
