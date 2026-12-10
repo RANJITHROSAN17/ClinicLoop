@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { cachedStatement } from '../db/statements.js';
 import type { AppointmentType, ConfirmationTarget } from '../domain/validation.js';
 
 export interface LlmToolCall {
@@ -128,12 +129,11 @@ export class CallLifecycleLogger {
     at?: Date;
   }): void {
     const timestamp = (input.at ?? new Date()).toISOString();
-    const existing = this.#database.prepare('SELECT id, metadata_json FROM call_logs WHERE call_sid = ?').get(input.callSid) as {
-      id: string; metadata_json: string;
-    } | undefined;
+    const existing = cachedStatement(this.#database, 'SELECT id, metadata_json FROM call_logs WHERE call_sid = ?')
+      .get(input.callSid) as { id: string; metadata_json: string } | undefined;
     if (!existing) {
       const id = randomUUID();
-      this.#database.prepare(`
+      cachedStatement(this.#database, `
         INSERT INTO call_logs (id, call_sid, from_phone_e164, event_type, outcome, created_at_utc, metadata_json)
         VALUES (?, ?, ?, 'call_lifecycle', ?, ?, ?)
       `).run(id, input.callSid, input.fromPhone, input.event, timestamp, JSON.stringify({ events: [{ type: input.event, at: timestamp }] }));
@@ -149,7 +149,7 @@ export class CallLifecycleLogger {
     }
     const events = [...priorEvents, { type: input.event, at: timestamp }].slice(-50);
     const outcome = input.event === 'connection_closed' ? 'closed' : input.event;
-    this.#database.prepare('UPDATE call_logs SET outcome = ?, metadata_json = ? WHERE id = ?')
+    cachedStatement(this.#database, 'UPDATE call_logs SET outcome = ?, metadata_json = ? WHERE id = ?')
       .run(outcome, JSON.stringify({ events }), existing.id);
   }
 }

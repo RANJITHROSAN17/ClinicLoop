@@ -98,6 +98,8 @@ npm test
 npx tsc --noEmit
 ```
 
+Continuous integration (`.github/workflows/ci.yml`) runs the same two checks after `npm ci` on every push and pull request, using the mock defaults — no secrets required.
+
 ## Twilio Voice + SMS setup
 
 Only use real credentials in a private environment file or secret manager—never commit them.

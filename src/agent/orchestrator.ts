@@ -1,10 +1,10 @@
-import { normalizeRfc3339Utc, normalizeTimeWindow, parseAppointmentType, type AppointmentType, type ConfirmationAction, type ConfirmationTarget } from '../domain/validation.js';
+import { normalizeTimeWindow, parseAppointmentType, type AppointmentType, type ConfirmationAction } from '../domain/validation.js';
 import { ClinicLoopError, asErrorEnvelope } from '../domain/errors.js';
 import { SchedulingService } from '../domain/scheduling.js';
 import { ToolRegistry, type ToolResult } from '../tools/registry.js';
+import { cachedStatement } from '../db/statements.js';
 import type { AgentChatMessage, CallSession, LlmToolCall, PendingAction } from './call-state.js';
 import type { AgentProvider } from './llm.js';
-import { buildSystemPrompt } from './prompts.js';
 import { CLINIC_TIMEZONE } from '../config.js';
 import type { OutboxDispatcher } from '../services/outbox.js';
 
@@ -38,12 +38,15 @@ interface AppointmentRow extends SlotRow {
   appointment_status: string;
 }
 
+// Constructed once per process; Intl.DateTimeFormat instances are expensive to build.
+const clinicReadbackFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: CLINIC_TIMEZONE,
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  hour: 'numeric', minute: '2-digit', hourCycle: 'h12',
+});
+
 function localDateTime(timestamp: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: CLINIC_TIMEZONE,
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-    hour: 'numeric', minute: '2-digit', hourCycle: 'h12',
-  }).format(new Date(timestamp));
+  return clinicReadbackFormatter.format(new Date(timestamp));
 }
 
 function normalizeSpeech(text: string): string {
@@ -220,7 +223,7 @@ export class AgentOrchestrator {
         if (!isRecord(args) || Object.keys(args).length !== 0) {
           throw new ClinicLoopError('VALIDATION_ERROR', 'find_my_appointments does not accept caller-supplied fields.');
         }
-        const appointments = this.#scheduling.database.prepare(`
+        const appointments = cachedStatement(this.#scheduling.database, `
           SELECT a.id AS appointmentId, a.appointment_type AS appointmentType,
                  s.starts_at_utc AS startsAtUtc, s.ends_at_utc AS endsAtUtc
           FROM appointments AS a JOIN slots AS s ON s.id = a.slot_id
@@ -243,7 +246,7 @@ export class AgentOrchestrator {
     if (args.action === 'book') {
       if (!args.slotId || !args.appointmentType) throw new ClinicLoopError('VALIDATION_ERROR', 'Choose a specific slot and appointment type first.');
       const appointmentType = parseAppointmentType(args.appointmentType);
-      const slot = this.#scheduling.database.prepare(`
+      const slot = cachedStatement(this.#scheduling.database, `
         SELECT id, appointment_type, starts_at_utc, ends_at_utc, status FROM slots WHERE id = ?
       `).get(args.slotId) as SlotRow | undefined;
       if (!slot) throw new ClinicLoopError('SLOT_NOT_FOUND', 'That appointment slot was not found.');
@@ -258,7 +261,7 @@ export class AgentOrchestrator {
 
     if (args.action === 'cancel' || args.action === 'reschedule') {
       if (!args.appointmentId) throw new ClinicLoopError('VALIDATION_ERROR', 'Choose one of your appointments first.');
-      const appointment = this.#scheduling.database.prepare(`
+      const appointment = cachedStatement(this.#scheduling.database, `
         SELECT a.id AS appointment_id, a.patient_phone_e164, a.appointment_type,
                a.status AS appointment_status, s.id, s.starts_at_utc, s.ends_at_utc, s.status
         FROM appointments AS a JOIN slots AS s ON s.id = a.slot_id WHERE a.id = ?
@@ -275,7 +278,7 @@ export class AgentOrchestrator {
       }
 
       if (!args.newSlotId) throw new ClinicLoopError('VALIDATION_ERROR', 'Choose a new appointment slot first.');
-      const newSlot = this.#scheduling.database.prepare('SELECT id, appointment_type, starts_at_utc, ends_at_utc, status FROM slots WHERE id = ?').get(args.newSlotId) as SlotRow | undefined;
+      const newSlot = cachedStatement(this.#scheduling.database, 'SELECT id, appointment_type, starts_at_utc, ends_at_utc, status FROM slots WHERE id = ?').get(args.newSlotId) as SlotRow | undefined;
       if (!newSlot || newSlot.status !== 'available' || newSlot.appointment_type !== appointmentType) {
         throw new ClinicLoopError('SLOT_UNAVAILABLE', 'The replacement slot is not available for that appointment type.');
       }

@@ -4,6 +4,8 @@ import { SchedulingService } from '../../src/domain/scheduling.js';
 import { MockProvider, type AgentProvider } from '../../src/agent/llm.js';
 import { createApp } from '../../src/server/app.js';
 import { createHttpServer, type ClinicLoopHttpServer } from '../../src/server/http.js';
+import { OutboxDispatcher } from '../../src/services/outbox.js';
+import { MockSmsTransport } from '../../src/services/twilio-sms.js';
 import { DEFAULT_LANGUAGE, BILINGUAL_TAMIL_LOCALES, resolveLanguageConfiguration } from '../../src/config/languages.js';
 import { buildSystemPrompt } from '../../src/agent/prompts.js';
 import { WebSocket } from 'ws';
@@ -20,6 +22,18 @@ function useTestEnvironment(): void {
   process.env.TWILIO_PUBLIC_BASE_URL = 'https://clinicloop.example';
   process.env.AGENT_MODE = 'mock';
   delete process.env.OPENAI_API_KEY;
+}
+
+/** Mock dispatchers log one line per message; keep test output focused on failures. */
+function quietSmsOptions(database: ReturnType<typeof openDatabase>): {
+  smsTransport: MockSmsTransport;
+  outboxDispatcher: OutboxDispatcher;
+} {
+  const smsTransport = new MockSmsTransport();
+  const outboxDispatcher = new OutboxDispatcher(database, smsTransport, {
+    logger: { info: () => undefined, warn: () => undefined },
+  });
+  return { smsTransport, outboxDispatcher };
 }
 
 afterEach(() => {
@@ -149,7 +163,7 @@ describe('ConversationRelay local integration', () => {
     `).run(waitStart, waitEnd, new Date(now.getTime() - 60_000).toISOString());
 
     const scheduling = new SchedulingService(database);
-    const app = createApp({ database, scheduling, provider: new MockProvider() });
+    const app = createApp({ database, scheduling, provider: new MockProvider(), ...quietSmsOptions(database) });
     const server = createHttpServer(app);
     const local = await startServer(server);
     let socket: WebSocket | undefined;
@@ -221,7 +235,7 @@ describe('ConversationRelay local integration', () => {
         });
       },
     };
-    const app = createApp({ database, provider: slowProvider });
+    const app = createApp({ database, provider: slowProvider, ...quietSmsOptions(database) });
     const server = createHttpServer(app);
     const local = await startServer(server);
     let socket: WebSocket | undefined;
@@ -256,7 +270,7 @@ describe('ConversationRelay local integration', () => {
   it('ignores interim prompts and safely handles malformed and unexpected frames', async () => {
     useTestEnvironment();
     const database = openDatabase({ databasePath: ':memory:' });
-    const app = createApp({ database, provider: new MockProvider() });
+    const app = createApp({ database, provider: new MockProvider(), ...quietSmsOptions(database) });
     const server = createHttpServer(app);
     const local = await startServer(server);
     let socket: WebSocket | undefined;

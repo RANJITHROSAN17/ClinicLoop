@@ -21,6 +21,9 @@ export function openDatabase(options: OpenDatabaseOptions = {}): Database.Databa
   database.pragma('foreign_keys = ON');
   database.pragma('busy_timeout = 5000');
   database.pragma('journal_mode = WAL');
+  // WAL pairs with synchronous=NORMAL: full durability for committed transactions
+  // with far fewer fsyncs than the default synchronous=FULL.
+  database.pragma('synchronous = NORMAL');
 
   if (options.initializeSchema !== false) {
     try {

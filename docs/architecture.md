@@ -54,6 +54,16 @@ The product is intentionally split into a conversational boundary and a determin
 
 The waitlist offer row holds a SHA-256 claim-code hash. The SMS body must contain the human-readable one-time code to support the reply flow, so the message itself is retained in the outbox under the application's database access controls. Do not expose database files or outbox contents publicly.
 
+## Runtime tuning and reliability
+
+- **SQLite:** file databases open with `foreign_keys = ON`, `busy_timeout = 5000`, `journal_mode = WAL`, and `synchronous = NORMAL` (the standard WAL pairing: committed transactions stay durable with far fewer fsyncs than the `FULL` default).
+- **Prepared statements:** hot read paths — per-frame call logging, per-turn slot/appointment lookups, outbox dispatch, and `/healthz` counts — compile each SQL text once per database through `src/db/statements.ts` and reuse the statement. Write paths that execute once per user mutation keep inline `prepare()` calls inside their transactions for readability; their cost is dominated by the transaction itself.
+- **Index coverage:** the hot queries for availability search, waitlist FIFO matching, and caller-owned appointments are asserted against their `EXPLAIN QUERY PLAN` output in `tests/db-tuning.test.ts`, so a future schema change cannot silently drop an index.
+- **WebSocket keepalive:** each Relay connection is pinged every 30 seconds; a connection that misses two pings is terminated, and timers are cleared on socket close and server close so no interval outlives its connection.
+- **Provider timeouts:** a real Twilio SMS request is capped at 20 seconds so a hung provider cannot stall the outbox loop or the caller's turn. A timed-out send is recorded as a failed attempt and is never auto-resent, protecting against duplicate messages; reconcile deliberately per the operations checklist.
+- **Formatting:** `Intl.DateTimeFormat` instances for clinic-local read-backs and SMS bodies are constructed once per process rather than per message.
+- **Continuous integration:** `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, and `npm test` on every push and pull request using mock providers — no secrets and no network calls to Twilio or OpenAI.
+
 ## Trust, privacy, and safety boundaries
 
 - The model is not the source of truth for caller identity, availability, appointment IDs, confirmations, or successful writes.
