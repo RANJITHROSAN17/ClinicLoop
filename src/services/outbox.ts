@@ -1,5 +1,7 @@
+import { demoLimits, reserveSms } from '../server/limits.js';
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { bindSmsEnvironment } from '../db/connection.js';
 import { cachedStatement } from '../db/statements.js';
 import { maskPhone, type SmsSendResult, type SmsTransport } from './twilio-sms.js';
 
@@ -38,6 +40,7 @@ function processingStartedAt(value: string | null): number | null {
 }
 
 export class OutboxDispatcher {
+  readonly #dailyLimit = demoLimits().sms;
   readonly #database: Database.Database;
   readonly #transport: SmsTransport;
   readonly #leaseMs: number;
@@ -49,6 +52,7 @@ export class OutboxDispatcher {
   }
 
   constructor(database: Database.Database, transport: SmsTransport, options: OutboxDispatcherOptions = {}) {
+    bindSmsEnvironment(database, transport.mode);
     this.#database = database;
     this.#transport = transport;
     this.#leaseMs = options.leaseMs ?? 60_000;
@@ -59,11 +63,16 @@ export class OutboxDispatcher {
     }
   }
 
+  // Local tests can observe simulated delivery immediately. Network I/O is worker-only.
+  flushSimulation(): Promise<DispatchSummary> | undefined {
+    if (this.mode === 'mock') return this.dispatchQueued();
+  }
+
   async dispatchQueued(limit = 100): Promise<DispatchSummary> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError('Dispatch limit must be from 1 to 500.');
     const rows = cachedStatement(this.#database, `
       SELECT id, idempotency_key, to_phone_e164, body, message_type, status, provider_message_sid, attempt_count
-      FROM sms_outbox WHERE status = 'queued'
+      FROM sms_outbox WHERE status = 'queued' AND (provider_message_sid IS NULL OR provider_message_sid LIKE 'PROCESSING:%')
       ORDER BY created_at_utc ASC, rowid ASC LIMIT ?
     `).all(limit) as OutboxRow[];
     const summary: DispatchSummary = { attempted: 0, sentIds: [], failedIds: [], busyIds: [] };
@@ -153,12 +162,24 @@ export class OutboxDispatcher {
       `).get(id) as OutboxRow | undefined;
       if (!current || current.status !== 'queued') return null;
       if (current.provider_message_sid) {
-        if (current.provider_message_sid.startsWith('SM-MOCK-')) {
-          // Mock runs are recorded once but remain queued until real Twilio mode is explicitly selected.
-          if (this.#transport.mode === 'mock') return null;
-        } else {
-          const started = processingStartedAt(current.provider_message_sid);
-          if (started === null || nowMs - started < this.#leaseMs) return null;
+        const started = processingStartedAt(current.provider_message_sid);
+        if (started === null || nowMs - started < this.#leaseMs) return null;
+      }
+      if (current.message_type === 'waitlist_offer') {
+        const active = cachedStatement(this.#database, `SELECT 1 FROM waitlist_offers
+          WHERE id = ? AND status = 'queued' AND expires_at_utc > ?`).get(
+          current.idempotency_key.slice('waitlist-offer:'.length), now.toISOString());
+        if (!active) {
+          cachedStatement(this.#database, "UPDATE sms_outbox SET status = 'failed' WHERE id = ?").run(id);
+          return null;
+        }
+      }
+      if (this.mode === 'twilio') {
+        if (!reserveSms(this.#database,now,this.#dailyLimit)) {
+          // Do not resurrect a backlog of stale confirmations at midnight.
+          cachedStatement(this.#database, "UPDATE sms_outbox SET status = 'failed' WHERE id = ?").run(id);
+          this.#logger.warn('SMS daily budget reached. Review failed outbox rows.');
+          return null;
         }
       }
       const updated = cachedStatement(this.#database, `

@@ -1,0 +1,22 @@
+services:
+  clinicloop:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_PATH: /data/clinicloop.sqlite
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - appointments:/data
+    init: true
+    stop_grace_period: 30s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  appointments:

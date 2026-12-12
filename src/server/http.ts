@@ -1,14 +1,15 @@
+import { validateRuntime } from './runtime.js';
+import { demoLimits } from './limits.js';
 import { createServer, type Server } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import type { Express } from 'express';
 import { WebSocketServer } from 'ws';
+import { startMaintenance } from '../services/maintenance.js';
 import { createApp, type ClinicLoopAppContext } from './app.js';
 import { handleConversationRelayConnection } from './conversation-relay.js';
 import {
-  assertTwilioSignatureConfiguration,
   publicWebSocketRequestUrl,
-  publicWebSocketUrl,
   signatureBypassEnabled,
   validateTwilioSignature,
 } from './twilio-signature.js';
@@ -46,8 +47,13 @@ const WS_PING_INTERVAL_MS = 30_000;
 export function createHttpServer(app: Express): ClinicLoopHttpServer {
   // Reject the production bypass as soon as a server is assembled, not only on a request.
   signatureBypassEnabled();
+  const limits = demoLimits();
   const server = createServer(app);
-  const websocketServer = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false });
+  const websocketServer = new WebSocketServer({
+    noServer: true,
+    maxPayload: 64 * 1024,
+    perMessageDeflate: false,
+  });
   const context = app.locals.clinicLoop as ClinicLoopAppContext | undefined;
   if (!context) throw new Error('ClinicLoop application context is missing.');
   const keepAliveIntervals = new Set<NodeJS.Timeout>();
@@ -57,7 +63,9 @@ export function createHttpServer(app: Express): ClinicLoopHttpServer {
     // Half-open Relay connections (idle caller, dropped network) would otherwise
     // linger forever; ping/pong reaps them and keeps the session registry honest.
     let alive = true;
-    socket.on('pong', () => { alive = true; });
+    socket.on('pong', () => {
+      alive = true;
+    });
     const interval = setInterval(() => {
       if (!alive) {
         socket.terminate();
@@ -85,13 +93,18 @@ export function createHttpServer(app: Express): ClinicLoopHttpServer {
       rejectUpgrade(socket, 500, 'Server Error');
       return;
     }
-    const valid = validateTwilioSignature({
-      signature: getSignatureHeader(request.headers['x-twilio-signature']),
-      publicUrl: signatureUrl,
-      params: {},
-    });
+    // TLS terminators expose the upgrade as an HTTPS GET. Only use the configured
+    // public host and exact request target, never the client's Host header.
+    const signature = getSignatureHeader(request.headers['x-twilio-signature']);
+    const valid = [signatureUrl, signatureUrl.replace(/^wss:/, 'https:')].some((publicUrl) =>
+      validateTwilioSignature({ signature, publicUrl, params: {} }),
+    );
     if (!valid) {
       rejectUpgrade(socket, 401, 'Unauthorized');
+      return;
+    }
+    if (websocketServer.clients.size >= limits.concurrent) {
+      rejectUpgrade(socket, 503, 'Busy');
       return;
     }
     websocketServer.handleUpgrade(request, socket, head, (websocket) => {
@@ -111,24 +124,19 @@ export function createHttpServer(app: Express): ClinicLoopHttpServer {
 }
 
 export function startServer(): ClinicLoopHttpServer {
-  assertTwilioSignatureConfiguration();
-  publicWebSocketUrl(publicBaseUrl(), '/relay');
-  if (process.env.NODE_ENV?.toLowerCase() === 'production') {
-    const base = new URL(publicBaseUrl());
-    if (base.protocol !== 'https:' || base.hostname === 'example.invalid') {
-      throw new Error('Production requires a real HTTPS TWILIO_PUBLIC_BASE_URL.');
-    }
-  }
+  const { port: parsedPort } = validateRuntime();
   const app = createApp();
   const instance = createHttpServer(app);
-  const parsedPort = Number(process.env.PORT ?? 3000);
-  if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
-    throw new Error('PORT must be an integer between 1 and 65535.');
-  }
   instance.server.listen(parsedPort, '0.0.0.0', () => {
-    console.log(`ClinicLoop listening on 0.0.0.0:${parsedPort} (agent mode: ${app.locals.clinicLoop?.orchestrator ? 'ready' : 'unavailable'}).`);
+    const stop = startMaintenance(app.locals.clinicLoop, process.env.ROLLING_DEMO_SLOTS === 'true');
+    instance.server.once('close', stop);
+    console.log(
+      `ClinicLoop listening on 0.0.0.0:${parsedPort} (agent mode: ${app.locals.clinicLoop?.orchestrator ? 'ready' : 'unavailable'}).`,
+    );
     console.log(`Webhook base URL: ${publicBaseUrl()}`);
-    console.log(`Twilio signature bypass: ${signatureBypassEnabled() ? 'enabled for development' : 'disabled'}`);
+    console.log(
+      `Twilio signature bypass: ${signatureBypassEnabled() ? 'enabled for development' : 'disabled'}`,
+    );
   });
   return instance;
 }
@@ -136,7 +144,14 @@ export function startServer(): ClinicLoopHttpServer {
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : undefined;
 if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
   try {
-    startServer();
+    const { server, websocketServer } = startServer();
+    const shutdown = () => {
+      for (const client of websocketServer.clients) client.close(1001, 'Server restarting');
+      server.close();
+      setTimeout(() => process.exit(0), 25_000).unref();
+    };
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'ClinicLoop server failed to start.');
     process.exitCode = 1;

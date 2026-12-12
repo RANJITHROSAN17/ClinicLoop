@@ -120,3 +120,21 @@ CREATE INDEX IF NOT EXISTS idx_sms_outbox_delivery
 
 CREATE INDEX IF NOT EXISTS idx_call_logs_recent
   ON call_logs (created_at_utc DESC);
+
+-- A file is dedicated to exactly one transport. Never promote rehearsal data.
+CREATE TABLE IF NOT EXISTS sms_environment (
+  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+  mode TEXT NOT NULL CHECK (mode IN ('mock', 'twilio'))
+);
+
+-- Provider acceptance and handset delivery are separate facts.
+CREATE TABLE IF NOT EXISTS sms_receipts (
+  provider_sid TEXT PRIMARY KEY,
+  delivery TEXT NOT NULL CHECK (delivery IN ('delivered', 'undelivered', 'failed')),
+  received_at_utc TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sms_budget (
+  utc_day TEXT PRIMARY KEY,
+  attempted INTEGER NOT NULL CHECK(attempted >= 0)
+);

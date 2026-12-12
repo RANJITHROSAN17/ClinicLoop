@@ -1,3 +1,6 @@
+import { demoLimits, withinCallBudget } from './limits.js';
+import { browserCallRoutes, browserConfig } from './browser-call.js';
+import { dashboardRoutes, snapshot } from './dashboard.js';
 import express, { type Express, type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { openDatabase } from '../db/connection.js';
@@ -6,7 +9,12 @@ import { SchedulingService } from '../domain/scheduling.js';
 import { ToolRegistry } from '../tools/registry.js';
 import { AgentOrchestrator } from '../agent/orchestrator.js';
 import { createAgentProvider, type AgentProvider } from '../agent/llm.js';
-import { publicHttpUrl, publicWebSocketUrl, signatureBypassEnabled, validateTwilioSignature } from './twilio-signature.js';
+import {
+  publicHttpUrl,
+  publicWebSocketUrl,
+  signatureBypassEnabled,
+  validateTwilioSignature,
+} from './twilio-signature.js';
 import { buildConversationRelayTwiml } from './twiml.js';
 import { createSmsTransport, type SmsTransport } from '../services/twilio-sms.js';
 import { OutboxDispatcher } from '../services/outbox.js';
@@ -53,18 +61,43 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const provider = options.provider ?? createAgentProvider();
   const smsTransport = options.smsTransport ?? createSmsTransport();
   const outboxDispatcher = options.outboxDispatcher ?? new OutboxDispatcher(database, smsTransport);
-  const orchestrator = options.orchestrator ?? new AgentOrchestrator(scheduling, registry, provider, { outboxDispatcher });
-  const context: ClinicLoopAppContext = { database, scheduling, registry, orchestrator, smsTransport, outboxDispatcher };
+  const orchestrator =
+    options.orchestrator ?? new AgentOrchestrator(scheduling, registry, provider, { outboxDispatcher });
+  const context: ClinicLoopAppContext = {
+    database,
+    scheduling,
+    registry,
+    orchestrator,
+    smsTransport,
+    outboxDispatcher,
+  };
 
   const app = express();
   app.disable('x-powered-by');
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
+  const limits = demoLimits();
+  const browser = browserConfig();
+  if (browser) app.use('/call', browserCallRoutes(browser));
+  if (process.env.DASHBOARD_PASSWORD) {
+    const dashboard = dashboardRoutes(process.env.DASHBOARD_PASSWORD);
+    dashboard.get('/data', (_req, res) => res.json(snapshot(database, provider.mode, smsTransport.mode)));
+    app.use('/dashboard', dashboard);
+  }
   app.get('/healthz', (_request: Request, response: Response) => {
-    const queued = cachedStatement(database, "SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'queued'").get() as { count: number };
-    const failed = cachedStatement(database, "SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'failed'").get() as { count: number };
+    const queued = cachedStatement(
+      database,
+      "SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'queued' AND coalesce(provider_message_sid,'') NOT LIKE 'SM-MOCK-%'",
+    ).get() as { count: number };
+    const failed = cachedStatement(
+      database,
+      "SELECT COUNT(*) AS count FROM sms_outbox WHERE status = 'failed'",
+    ).get() as { count: number };
     response.status(200).json({
-      ok: true, service: 'clinicloop', agentMode: provider.mode,
-      smsMode: smsTransport.mode, smsOutbox: { queued: queued.count, failed: failed.count },
+      ok: true,
+      service: 'clinicloop',
+      agentMode: provider.mode,
+      smsMode: smsTransport.mode,
+      smsOutbox: { queued: queued.count, failed: failed.count },
     });
   });
 
@@ -78,9 +111,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
       response.status(500).type('text/plain').send('Voice configuration error.');
       return;
     }
-    const params = typeof request.body === 'object' && request.body !== null
-      ? request.body as Record<string, unknown>
-      : {};
+    const params =
+      typeof request.body === 'object' && request.body !== null
+        ? (request.body as Record<string, unknown>)
+        : {};
     const valid = validateTwilioSignature({
       signature: signatureHeader(request),
       publicUrl: requestUrl,
@@ -92,6 +126,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
 
     try {
+      if (typeof params.From === 'string' && !withinCallBudget(database, params.From, limits)) {
+        response.status(200).type('text/xml').send('<Response><Reject reason="busy"/></Response>');
+        return;
+      }
       const xml = buildConversationRelayTwiml(relayUrl);
       response.status(200).type('text/xml').send(xml);
     } catch {

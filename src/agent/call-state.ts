@@ -16,8 +16,8 @@ export type AgentChatMessage =
 
 export type PendingAction =
   | { action: 'book'; slotId: string; appointmentType: AppointmentType; target: ConfirmationTarget; readback: string; expiresAtMs: number }
-  | { action: 'cancel'; appointmentId: string; target: ConfirmationTarget; readback: string; expiresAtMs: number }
-  | { action: 'reschedule'; appointmentId: string; newSlotId: string; target: ConfirmationTarget; readback: string; expiresAtMs: number }
+  | { action: 'cancel'; originalSlotId: string; appointmentId: string; target: ConfirmationTarget; readback: string; expiresAtMs: number }
+  | { action: 'reschedule'; originalSlotId: string; appointmentId: string; newSlotId: string; target: ConfirmationTarget; readback: string; expiresAtMs: number }
   | { action: 'join_waitlist'; appointmentType: AppointmentType; windowStartUtc: string; windowEndUtc: string; target: ConfirmationTarget; readback: string; expiresAtMs: number };
 
 export interface TurnHandle {
@@ -30,6 +30,7 @@ export class CallSession {
   readonly fromPhone: string;
   readonly customParameters: Readonly<Record<string, string>>;
   readonly history: AgentChatMessage[] = [];
+  tamil = false;
   pendingConfirmation: PendingAction | null = null;
   readonly #maxHistoryMessages: number;
   #turnSequence = 0;
@@ -77,6 +78,11 @@ export class CallSession {
   }
 
   interrupt(): void {
+    // A partially heard read-back must never authorize a subsequent “yes”.
+    if (this.pendingConfirmation) {
+      this.pendingConfirmation = null;
+      this.append({ role: 'assistant', content: 'The read-back was interrupted. No change was made.' });
+    }
     this.#activeController?.abort(new DOMException('Caller interrupted assistant output.', 'AbortError'));
     this.#activeController = null;
     this.#turnSequence += 1;

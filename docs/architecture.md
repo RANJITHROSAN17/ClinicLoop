@@ -10,7 +10,7 @@ flowchart LR
   Web -->|TwiML / WSS URL| Relay[ConversationRelay]
   Relay <-->|setup, prompt, interrupt, text| Handler[Relay handler]
   Handler --> Orchestrator[Turn orchestrator]
-  Orchestrator <--> Provider[LLM provider interface<br/>mock or configured OpenAI]
+  Orchestrator <--> Provider[LLM provider interface<br/>mock, Gemini or OpenAI]
   Orchestrator --> Registry[Strict tool registry]
   Registry --> Domain[SchedulingService]
   Msg -->|signed POST /sms/inbound| SmsHook[SMS webhook]
@@ -31,7 +31,7 @@ The product is intentionally split into a conversational boundary and a determin
 3. The orchestrator checks administrative scope and caller-owned records. It stages one proposal, gets the exact appointment details from the database, reads them back, and asks for a clear yes/no.
 4. The first turn does not write. A later explicit affirmative turn is required. The server issues a short-lived, single-use challenge bound to caller, action, and exact target, then calls the scheduling service.
 5. Booking/rescheduling/cancellation and the associated waitlist handoff run through SQLite immediate transactions and database constraints. A released future slot is held for at most one active offer. Candidate selection is FIFO among opted-in entries whose appointment type and time window match.
-6. Confirmation and offer messages are idempotently recorded in `sms_outbox` after the domain transaction. The dispatcher claims rows with a lease, tracks attempts, masks phone numbers in logs, and does not reverse a committed appointment if a send fails.
+6. Waitlist offers and their outbox messages are inserted in the release transaction. Confirmation messages are enqueued separately after the change. The dispatcher claims rows with a lease, tracks attempts, masks phone numbers in logs, and does not reverse a committed appointment if a send fails.
 
 ## SMS claim sequence
 
@@ -39,6 +39,12 @@ The product is intentionally split into a conversational boundary and a determin
 2. The sender must match the E.164 phone on the offer. The service compares the submitted code hash, expiry, and held-slot state inside the claim transaction.
 3. The winning transaction books the slot, marks the offer accepted, and marks the waitlist entry booked. SQLite serializes competing writers and the active appointment index permits only one winner.
 4. A stable idempotency key queues the confirmation SMS. Replays, invalid codes, wrong senders, expired offers, and concurrent losers do not create a second booking. Expiry releases the hold and atomically offers the slot to the next eligible caller.
+
+## Delivery and recovery
+
+`startServer` starts a single in-process maintenance loop. On startup and every two seconds, it expires stale holds even without an inbound message and drains a bounded outbox batch unless one is already running. Live network sends never block a voice turn or inbound claim response. Mock sends may flush immediately; simulated rows retain a mock SID and are excluded from dispatch. Expired or accepted offers cannot be freshly dispatched. Signed `/sms/status` terminal receipts are joined by provider SID; HTTP API acceptance alone is not labeled delivered. Reconcile uncertain provider outcomes manually: a crash between provider acceptance and the database update can still lead to a repeated send after the lease expires.
+
+Read-backs are validated before speech. Interruptions and keypad input invalidate pending proposals. Gemini uses the Google Gen AI streaming SDK, returns function results with the original call context, and rejects incomplete or parallel calls. The OpenAI SSE client assembles fragmented tool arguments. A recognized read tool can immediately stream a fixed acknowledgement (`last:false`) to Relay, otherwise a slow turn gets one after 1.8 seconds. Only the final validated reply closes the turn. Free-form model deltas and partial arguments are never spoken. Requests have an eight-second provider timeout with no automatic retries and an overall twelve-second model-turn budget. The prompt includes clinic-local and UTC timestamps. Caller number association is **not** strong identity verification. Use fictional records only.
 
 ## Components and data
 
@@ -62,7 +68,7 @@ The waitlist offer row holds a SHA-256 claim-code hash. The SMS body must contai
 - **WebSocket keepalive:** each Relay connection is pinged every 30 seconds; a connection that misses two pings is terminated, and timers are cleared on socket close and server close so no interval outlives its connection.
 - **Provider timeouts:** a real Twilio SMS request is capped at 20 seconds so a hung provider cannot stall the outbox loop or the caller's turn. A timed-out send is recorded as a failed attempt and is never auto-resent, protecting against duplicate messages; reconcile deliberately per the operations checklist.
 - **Formatting:** `Intl.DateTimeFormat` instances for clinic-local read-backs and SMS bodies are constructed once per process rather than per message.
-- **Continuous integration:** `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, and `npm test` on every push and pull request using mock providers — no secrets and no network calls to Twilio or OpenAI.
+- **Continuous integration:** `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, and `npm test` on every push and pull request using mock providers — no secrets and no network calls to Twilio, Gemini or OpenAI.
 
 ## Trust, privacy, and safety boundaries
 

@@ -1,10 +1,11 @@
+import { demoLimits, reserveSms } from './limits.js';
 import { createHash } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import type Database from 'better-sqlite3';
 import { normalizePhoneE164 } from '../domain/validation.js';
 import { ClinicLoopError } from '../domain/errors.js';
 import type { SchedulingService } from '../domain/scheduling.js';
-import { createNextWaitlistOffer, type WaitlistOfferSummary } from '../domain/waitlist.js';
+import { expireWaitlistOffers } from '../domain/waitlist.js';
 import type { OutboxDispatcher } from '../services/outbox.js';
 import { maskPhone } from '../services/twilio-sms.js';
 import { publicHttpUrl, validateTwilioSignature } from './twilio-signature.js';
@@ -21,14 +22,13 @@ interface MatchingOffer {
   expires_at_utc: string;
 }
 
-interface ExpiredOfferCleanupResult {
-  expiredOfferIds: string[];
-  replacementOffers: WaitlistOfferSummary[];
-}
-
 function escapeXml(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
 }
 
 function twiml(message?: string): string {
@@ -65,43 +65,6 @@ function invalidReply(response: Response): void {
   reply(response);
 }
 
-function expireSpecificOffer(database: Database.Database, offerId: string, now: Date): ExpiredOfferCleanupResult {
-  const tx = database.transaction(() => {
-    const offer = database.prepare(`
-      SELECT o.id, o.waitlist_id, o.slot_id, o.status, o.expires_at_utc,
-             s.appointment_type, s.starts_at_utc, s.ends_at_utc
-      FROM waitlist_offers AS o JOIN slots AS s ON s.id = o.slot_id
-      WHERE o.id = ?
-    `).get(offerId) as {
-      id: string; waitlist_id: string; slot_id: string; status: string; expires_at_utc: string;
-      appointment_type: string; starts_at_utc: string; ends_at_utc: string;
-    } | undefined;
-    if (!offer || !['queued', 'sent'].includes(offer.status) || Date.parse(offer.expires_at_utc) > now.getTime()) {
-      return { expiredOfferIds: [], replacementOffers: [] };
-    }
-    const nowIso = now.toISOString();
-    const updated = database.prepare(`
-      UPDATE waitlist_offers SET status = 'expired', responded_at_utc = ?
-      WHERE id = ? AND status IN ('queued', 'sent') AND expires_at_utc <= ?
-    `).run(nowIso, offer.id, nowIso);
-    if (updated.changes !== 1) return { expiredOfferIds: [], replacementOffers: [] };
-    database.prepare("UPDATE waitlist SET status = 'expired' WHERE id = ? AND status = 'offered'").run(offer.waitlist_id);
-    database.prepare("UPDATE sms_outbox SET status = 'failed' WHERE idempotency_key = ? AND status = 'queued'")
-      .run(`waitlist-offer:${offer.id}`);
-    const released = database.prepare("UPDATE slots SET status = 'available' WHERE id = ? AND status = 'held'").run(offer.slot_id);
-    const replacement = released.changes === 1 && Date.parse(offer.starts_at_utc) > now.getTime()
-      ? createNextWaitlistOffer(database, {
-        id: offer.slot_id,
-        appointment_type: offer.appointment_type,
-        starts_at_utc: offer.starts_at_utc,
-        ends_at_utc: offer.ends_at_utc,
-      }, now)
-      : null;
-    return { expiredOfferIds: [offer.id], replacementOffers: replacement ? [replacement] : [] };
-  });
-  return tx.immediate();
-}
-
 function matchingOffers(
   database: Database.Database,
   from: string,
@@ -109,17 +72,56 @@ function matchingOffers(
   statuses: readonly string[],
 ): MatchingOffer[] {
   const placeholders = statuses.map(() => '?').join(',');
-  return database.prepare(`
+  return database
+    .prepare(
+      `
     SELECT o.id, o.status, o.expires_at_utc
     FROM waitlist_offers AS o
     JOIN waitlist AS w ON w.id = o.waitlist_id
     WHERE w.patient_phone_e164 = ? AND o.claim_code_hash = ?
       AND o.status IN (${placeholders})
     ORDER BY o.created_at_utc ASC, o.id ASC
-  `).all(from, hash, ...statuses) as MatchingOffer[];
+  `,
+    )
+    .all(from, hash, ...statuses) as MatchingOffer[];
 }
 
 export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDependencies): void {
+  const maxSms = demoLimits().sms;
+  function notify(response: Response, message: string) {
+    // In a hosted voice-only rehearsal, even TwiML replies would cost real SMS.
+    if (dependencies.outboxDispatcher.mode === 'mock' && process.env.NODE_ENV === 'production') {
+      reply(response);
+      return;
+    }
+    if (
+      dependencies.outboxDispatcher.mode === 'twilio' &&
+      !reserveSms(dependencies.database, new Date(), maxSms)
+    ) {
+      reply(response);
+      return;
+    }
+    reply(response, message);
+  }
+  app.post('/sms/status', (request, response) => {
+    const publicUrl = publicHttpUrl(publicBaseUrl(), request.originalUrl);
+    if (
+      !validateTwilioSignature({ publicUrl, signature: signatureHeader(request), params: request.body ?? {} })
+    ) {
+      response.sendStatus(403);
+      return;
+    }
+    const sid = bodyValue(request, 'MessageSid') ?? '';
+    const status = bodyValue(request, 'MessageStatus') ?? '';
+    if (/^(SM|MM)[0-9a-f]{32}$/i.test(sid) && ['delivered', 'failed', 'undelivered'].includes(status)) {
+      // Keep terminal receipts even when they race the messages.create response.
+      dependencies.database
+        .prepare(`INSERT OR IGNORE INTO sms_receipts VALUES (?, ?, ?)`)
+        .run(sid, status, new Date().toISOString());
+    }
+    response.status(204).end();
+  });
+
   app.post('/sms/inbound', async (request: Request, response: Response) => {
     let requestUrl: string;
     try {
@@ -128,9 +130,10 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
       response.status(500).type('text/plain').send('SMS webhook configuration error.');
       return;
     }
-    const body = typeof request.body === 'object' && request.body !== null
-      ? request.body as Record<string, unknown>
-      : {};
+    const body =
+      typeof request.body === 'object' && request.body !== null
+        ? (request.body as Record<string, unknown>)
+        : {};
     const validSignature = validateTwilioSignature({
       signature: signatureHeader(request),
       publicUrl: requestUrl,
@@ -142,8 +145,9 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
     }
 
     let from: string;
-    try { from = normalizePhoneE164(bodyValue(request, 'From')); }
-    catch {
+    try {
+      from = normalizePhoneE164(bodyValue(request, 'From'));
+    } catch {
       console.warn('Rejected inbound SMS with invalid sender format.');
       invalidReply(response);
       return;
@@ -172,12 +176,15 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
       // instead of replying with silence; expiry cleanup itself needs no repeat.
       const alreadyExpired = matchingOffers(dependencies.database, from, hash, ['expired']);
       if (alreadyExpired.length > 0) {
-        reply(response, 'That waitlist offer has expired. A new offer may arrive if another matching slot becomes available.');
+        notify(
+          response,
+          'That waitlist offer has expired. A new offer may arrive if another matching slot becomes available.',
+        );
         return;
       }
       const alreadyAccepted = matchingOffers(dependencies.database, from, hash, ['accepted']);
       if (alreadyAccepted.length > 0) {
-        reply(response, 'That waitlist offer has already been used. Your appointment remains confirmed.');
+        notify(response, 'That waitlist offer has already been used. Your appointment remains confirmed.');
         return;
       }
       console.info(`Rejected invalid waitlist claim from=${maskPhone(from)}.`);
@@ -188,41 +195,67 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
     const offer = live[0]!;
     if (Date.parse(offer.expires_at_utc) <= now.getTime()) {
       try {
-        const cleanup = expireSpecificOffer(dependencies.database, offer.id, now);
-        await dependencies.outboxDispatcher.dispatchQueued();
-        console.info(`Expired waitlist offer cleaned id=${offer.id} replacements=${cleanup.replacementOffers.length}.`);
+        const cleanup = expireWaitlistOffers(dependencies.database, now);
+        await dependencies.outboxDispatcher.flushSimulation();
+        console.info(
+          `Expired waitlist offer cleaned id=${offer.id} replacements=${cleanup.replacementOffers.length}.`,
+        );
       } catch (error) {
-        const detail = error instanceof Error ? error.message.replace(/[\r\n]/g, ' ').slice(0, 180) : 'unknown error';
+        const detail =
+          error instanceof Error ? error.message.replace(/[\r\n]/g, ' ').slice(0, 180) : 'unknown error';
         console.warn(`Waitlist expiry cleanup failed offer=${offer.id} reason=${detail}.`);
       }
-      reply(response, 'That waitlist offer has expired. A new offer may arrive if another matching slot becomes available.');
+      notify(
+        response,
+        'That waitlist offer has expired. A new offer may arrive if another matching slot becomes available.',
+      );
       return;
     }
 
     try {
-      const accepted = dependencies.scheduling.acceptWaitlistOffer({ offerId: offer.id, claimCode: code }, from);
-      const messageSid = bodyValue(request, 'MessageSid');
-      const idempotencyKey = messageSid && /^[A-Za-z0-9:_-]{1,180}$/.test(messageSid)
-        ? `sms-claim:${messageSid}`
-        : `sms-claim:${accepted.offerId}`;
-      const confirmation = dependencies.scheduling.sendConfirmation({
-        appointmentId: accepted.appointmentId,
-        event: 'waitlist_accepted',
-        idempotencyKey,
-      }, from);
-      const dispatch = await dependencies.outboxDispatcher.dispatchQueued();
-      if (dispatch.failedIds.includes(confirmation.outboxId)) {
-        reply(response, 'Your earlier appointment slot is confirmed. We could not send the separate confirmation text, so please save this message and contact clinic staff if needed.');
+      const confirmation = dependencies.database
+        .transaction(() => {
+          const accepted = dependencies.scheduling.acceptWaitlistOffer(
+            { offerId: offer.id, claimCode: code },
+            from,
+          );
+          const messageSid = bodyValue(request, 'MessageSid');
+          const idempotencyKey =
+            messageSid && /^[A-Za-z0-9:_-]{1,100}$/.test(messageSid)
+              ? `sms-claim:${messageSid}`
+              : `sms-claim:${accepted.offerId}`;
+          return dependencies.scheduling.sendConfirmation(
+            {
+              appointmentId: accepted.appointmentId,
+              event: 'waitlist_accepted',
+              idempotencyKey,
+            },
+            from,
+          );
+        })
+        .immediate();
+      const dispatch = await dependencies.outboxDispatcher.flushSimulation();
+      if (dispatch?.failedIds.includes(confirmation.outboxId)) {
+        notify(
+          response,
+          'Your earlier appointment slot is confirmed. We could not send the separate confirmation text, so please save this message and contact clinic staff if needed.',
+        );
         return;
       }
       reply(response);
     } catch (error) {
-      if (error instanceof ClinicLoopError && ['OFFER_INVALID', 'OFFER_EXPIRED', 'OFFER_NOT_FOUND', 'SLOT_UNAVAILABLE'].includes(error.code)) {
-        reply(response, 'That offer is no longer available. If it has already been claimed, your confirmed appointment will not be changed.');
+      if (
+        error instanceof ClinicLoopError &&
+        ['OFFER_INVALID', 'OFFER_EXPIRED', 'OFFER_NOT_FOUND', 'SLOT_UNAVAILABLE'].includes(error.code)
+      ) {
+        notify(
+          response,
+          'That offer is no longer available. If it has already been claimed, your confirmed appointment will not be changed.',
+        );
         return;
       }
       console.warn(`Waitlist claim processing failed offer=${offer.id}.`);
-      reply(response, 'We could not process that offer right now. Please contact clinic staff.');
+      notify(response, 'We could not process that offer right now. Please contact clinic staff.');
     }
   });
 }

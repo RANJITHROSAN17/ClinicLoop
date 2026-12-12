@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClinicLoop · Operations</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="logo" href="#overview"
+          ><svg viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="12" fill="#087a70" />
+            <path
+              d="M20 20C15 8 6 12 6 20s9 12 14 0 14-8 14 0-9 12-14 0Z"
+              fill="none"
+              stroke="#9bffdd"
+              stroke-width="3.5"
+            />
+            <path
+              d="M20 20C15 8 6 12 6 20m14 0c5 12 14 8 14 0"
+              fill="none"
+              stroke="white"
+              stroke-width="3.5"
+            /></svg
+          >ClinicLoop</a
+        >
+        <nav>
+          <a href="#overview">Overview</a><a href="#schedule">Schedule</a><a href="#waitlist">Waitlist</a
+          ><a href="#activity">Activity</a>
+        </nav>
+        <div id="clinic"></div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="top">
+        <div>
+          <h1 id="title">Clinic overview</h1>
+          <div id="meta">Connecting to schedule…</div>
+        </div>
+        <div class="actions"><span id="mode"></span><button id="demo" hidden>Simulate call</button></div>
+      </div>
+      <div role="alert" id="error" hidden>Unable to refresh. Showing the last available schedule.</div>
+      <div id="metrics"></div>
+      <div class="layout">
+        <section id="schedule" class="panel">
+          <div class="head">
+            <h2>Appointment schedule</h2>
+            <select id="filter" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option>Booked</option>
+              <option>Available</option>
+              <option>Held</option>
+            </select>
+          </div>
+          <div id="dates"></div>
+          <div id="rows"></div>
+          <div id="summary"></div>
+        </section>
+        <div class="right">
+          <section class="voice">
+            <div class="head">
+              <h2 id="voiceLabel">Voice agent</h2>
+              <span id="voiceStatus"></span>
+            </div>
+            <svg id="wave" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="voiceInfo" aria-live="polite"></div>
+            <form id="practice" hidden>
+              <div class="inputLine">
+                <input
+                  id="utterance"
+                  maxlength="500"
+                  aria-label="Simulated caller request"
+                  placeholder="Type a request…"
+                  required
+                /><button>Send</button>
+              </div>
+              <div class="inputLine">
+                <button type="button" id="mic">Speak</button
+                ><label><input type="checkbox" id="aloud" /> Read replies</label
+                ><button type="button" id="stopVoice">Interrupt</button>
+              </div>
+              <small id="privacy"
+                >Fictional details only. Your browser may process speech online. This is not a Twilio
+                call.</small
+              >
+              <div id="speechStatus" role="status"></div>
+            </form>
+          </section>
+          <section class="panel" id="activity">
+            <div class="head">
+              <h2>Recent activity</h2>
+              <a href="#activity">View all →</a>
+            </div>
+            <div id="events"></div>
+          </section>
+        </div>
+        <section id="waitlist" class="panel" hidden>
+          <div class="head">
+            <h2>Waitlist</h2>
+            <span>Earliest requests first</span>
+          </div>
+          <div id="queue"></div>
+        </section>
+      </div>
+      <footer><span id="update"></span><span>ClinicLoop &nbsp; / &nbsp; Scheduling operations</span></footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!tsconfig*.json
+!src
+!src/**
+!dashboard
+!dashboard/**
+!call
+!call/**
+!LICENSE
