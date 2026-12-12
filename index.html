@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Try ClinicLoop’s interactive scheduling demo. Simulate a cancellation and recover an appointment by text without signing up."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>ClinicLoop · Voice scheduling and waitlist recovery</title>
+    <link rel="stylesheet" href="pages/home.css" />
+    <script defer src="pages/simulation.js"></script>
+    <script defer src="pages/start.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong><span aria-hidden="true">∞</span> ClinicLoop</strong
+      ><a href="https://github.com/RANJITHROSAN17/ClinicLoop">View on GitHub ↗</a>
+    </header>
+    <main>
+      <section>
+        <small>Interactive clinic demo</small>
+        <h1>One cancellation.<br /><em>Another opening.</em></h1>
+        <p>
+          Take a call, free up an appointment and offer it to someone on the waitlist. See the same slot get
+          booked again with one text.
+        </p>
+        <button id="launch">Try the demo <span>→</span></button>
+        <p id="note" role="status">No sign-up. Fictional data. Calls and texts are simulated.</p>
+        <noscript>Enable JavaScript to run this demo.</noscript>
+      </section>
+      <aside aria-label="Example of a recovered appointment">
+        <div class="card">
+          <div class="top"><b>9:30 AM</b><span>Recovered</span></div>
+          <p>General consultation</p>
+          <ol>
+            <li>
+              <b>Caller ••• 006</b>
+              <p>“I need to cancel my appointment.”</p>
+            </li>
+            <li>
+              <b>ClinicLoop</b>
+              <p>Cancellation confirmed. Opening held for the next eligible caller.</p>
+            </li>
+            <li>
+              <b>Waitlist ••• 007</b>
+              <p>Accepted by SMS. Appointment booked.</p>
+            </li>
+          </ol>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

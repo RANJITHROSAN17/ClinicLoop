@@ -13,7 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="#try-the-demo"><strong>Try the demo</strong></a> &nbsp;·&nbsp;
+  <a href="https://ranjithrosan17.github.io/ClinicLoop/"><strong>Try in browser</strong></a> &nbsp;·&nbsp;
+  <a href="#try-the-demo">Run locally</a> &nbsp;·&nbsp;
   <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
   <a href="docs/architecture.md">Architecture</a> &nbsp;·&nbsp;
   <a href="docs/launch.md">Deploy</a> &nbsp;·&nbsp;
@@ -34,7 +35,9 @@ If the offer expires, ClinicLoop tries the next eligible request or reopens the 
 
 ## Try the demo
 
-From a checkout of this repository, use **Node.js 22** and npm. No `.env`, phone number, API key or paid account is required.
+**[Open the GitHub Pages demo](https://ranjithrosan17.github.io/ClinicLoop/)** and choose **Try the demo**. This scripted browser walkthrough uses fictional data in the current tab. Refresh to reset. It does not run the server, use AI keys or send messages. The site publishes from `main` at the repository root, without a build command or secrets. Optional speech input may be processed by your browser vendor.
+
+**For the full scheduling engine**, run the Node preview. From a checkout of this repository, use **Node.js 22** and npm. No `.env`, phone number, API key or paid account is required.
 
 ```sh
 npm ci

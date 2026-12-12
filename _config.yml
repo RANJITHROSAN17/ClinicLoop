@@ -1,0 +1,16 @@
+# The public project site is a static demo, not a deployment of the Node service.
+exclude:
+  - src
+  - tests
+  - node_modules
+  - call
+  - data
+  - dist
+  - docs
+  - README.md
+  - package.json
+  - package-lock.json
+  - tsconfig.json
+  - tsconfig.build.json
+  - Dockerfile
+  - compose.yaml
