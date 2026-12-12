@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/d60875e5134e14acfa3019284d11db51b707ad32.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
+  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/fece81270830034f26e72623422fdef3041205b8.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
 </p>
 
 [![ClinicLoop — Turn a cancellation into someone else’s appointment. The demo dashboard shows the 9:30 AM opening held for a waitlisted caller.](docs/assets/clinicloop.png)](#try-the-demo)
@@ -68,7 +68,7 @@ To test a correction, choose **Try your own request** and type `Book a follow-up
 
 ### Windows quick start
 
-1. [Download the rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/d60875e5134e14acfa3019284d11db51b707ad32.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
+1. [Download the rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/fece81270830034f26e72623422fdef3041205b8.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
 2. Install Node.js 22. Open the extracted folder containing `package.json` in VS Code and select **Terminal → New Terminal**.
 3. In PowerShell, run:
 
