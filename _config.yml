@@ -14,3 +14,4 @@ exclude:
   - tsconfig.build.json
   - Dockerfile
   - compose.yaml
+  - judge

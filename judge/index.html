@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ClinicLoop · Judge rehearsal</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div><strong>∞</strong> ClinicLoop</div>
+      <button id="reset">Start over ↻</button>
+    </header>
+    <main>
+      <div class="label" id="status">Connecting…</div>
+      <h1>Two callers, one opening.</h1>
+      <p>
+        <span id="provider">Checking agent mode…</span> Calls and texts are simulated. Use fictional details
+        only. This schedule resets on refresh or after 20 minutes.
+      </p>
+      <section class="steps">
+        <h2 id="guide">Start with Phone A</h2>
+        <span id="tip"></span>
+      </section>
+      <div class="grid">
+        <template id="phone"
+          ><section class="phone">
+            <h2></h2>
+            <div class="log" role="log"></div>
+            <div class="choices"></div>
+            <form><input maxlength="500" required autocomplete="off" /><button>Send</button></form>
+            <div class="tools">
+              <button class="mic">Speak</button><button class="stop">Interrupt</button
+              ><label><input type="checkbox" /> Read replies</label>
+            </div>
+            <small></small></section
+        ></template>
+        <section class="desk">
+          <h2>Front desk</h2>
+          <p id="date"></p>
+          <div id="schedule"></div>
+          <div class="totals">
+            <div>Waitlist<b id="queue">0</b></div>
+            <div>Recovered<b id="count">0</b></div>
+          </div>
+        </section>
+      </div>
+      <p class="foot">
+        Fictional details only. Browser speech may use online services. Speak fills the input for review
+        before sending. To test sender checks, try the offer code from Phone A first.
+      </p>
+    </main>
+  </body>
+</html>

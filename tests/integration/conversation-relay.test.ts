@@ -106,12 +106,14 @@ async function prompt(socket: WebSocket, text: string): Promise<string> {
   return response;
 }
 
-async function closeSocket(socket: WebSocket): Promise<void> {
-  if (socket.readyState === WebSocket.CLOSED) return;
-  await new Promise<void>((resolve) => {
-    socket.once('close', () => resolve());
-    socket.close(1000, 'test complete');
-  });
+async function closeSocket(socket: WebSocket, server: ClinicLoopHttpServer): Promise<void> {
+  // The client can close before the server records connection_closed. Each test
+  // owns one server and one client; subscribe to both before starting the handshake.
+  const closed = [socket, ...server.websocketServer.clients]
+    .filter((peer) => peer.readyState !== WebSocket.CLOSED)
+    .map((peer) => new Promise<void>((resolve) => peer.once('close', () => resolve())));
+  if (socket.readyState === WebSocket.OPEN) socket.close(1000, 'test complete');
+  await Promise.all(closed);
 }
 
 function insertSlot(database: ReturnType<typeof openDatabase>, id: string, start: Date): void {
@@ -202,7 +204,7 @@ describe('ConversationRelay local integration', () => {
       expect(database.prepare("SELECT COUNT(*) AS count FROM waitlist_offers WHERE status = 'queued'").get()).toEqual({ count: 1 });
       expect(database.prepare("SELECT COUNT(*) AS count FROM sms_outbox WHERE message_type = 'waitlist_offer' AND status = 'queued'").get()).toEqual({ count: 1 });
 
-      await closeSocket(socket);
+      await closeSocket(socket, server);
       socket = undefined;
       const log = database.prepare('SELECT metadata_json FROM call_logs LIMIT 1').get() as { metadata_json: string };
       const metadata = JSON.parse(log.metadata_json) as { events: Array<{ type: string }> };
@@ -211,7 +213,7 @@ describe('ConversationRelay local integration', () => {
       ]));
       expect(log.metadata_json).not.toContain('book a general consultation');
     } finally {
-      if (socket) await closeSocket(socket);
+      if (socket) await closeSocket(socket, server);
       await local.close();
       database.close();
     }
@@ -222,7 +224,8 @@ describe('ConversationRelay local integration', () => {
     const database = openDatabase({ databasePath: ':memory:' });
     insertSlot(database, 'first', new Date(Date.now() + 86_400_000));
     insertSlot(database, 'second', new Date(Date.now() + 2 * 86_400_000));
-    const local = await startServer(createHttpServer(createApp({ database, ...quietSmsOptions(database) })));
+    const server = createHttpServer(createApp({ database, ...quietSmsOptions(database) }));
+    const local = await startServer(server);
     const socket = await connect(local.url);
     try {
       expect(await prompt(socket, 'Any general consultation openings?')).toContain('next opening');
@@ -245,7 +248,7 @@ describe('ConversationRelay local integration', () => {
       expect(await prompt(socket,'yes')).toContain('on the SMS waitlist');
       expect(database.prepare('SELECT sms_consent FROM waitlist').get()).toEqual({sms_consent:1});
     } finally {
-      await closeSocket(socket);
+      await closeSocket(socket, server);
       await local.close();
       database.close();
     }
@@ -292,10 +295,10 @@ describe('ConversationRelay local integration', () => {
       expect(fresh).toBe('Fresh response after interruption.');
       expect(received).toContain('Fresh response after interruption.');
       expect(received).not.toContain('STALE response must never be sent.');
-      await closeSocket(socket);
+      await closeSocket(socket, server);
       socket = undefined;
     } finally {
-      if (socket) await closeSocket(socket);
+      if (socket) await closeSocket(socket, server);
       await local.close();
       database.close();
     }
@@ -317,10 +320,10 @@ describe('ConversationRelay local integration', () => {
       const unexpectedResponse = receiveText(socket);
       socket.send(JSON.stringify({ type: 'unknown_type' }));
       expect(await unexpectedResponse).toContain('could not process that message');
-      await closeSocket(socket);
+      await closeSocket(socket, server);
       socket = undefined;
     } finally {
-      if (socket) await closeSocket(socket);
+      if (socket) await closeSocket(socket, server);
       await local.close();
       database.close();
     }
