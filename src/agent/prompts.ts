@@ -1,7 +1,12 @@
 import { CLINIC_NAME, CLINIC_TIMEZONE } from '../config.js';
 import { resolveLanguageConfiguration, type LanguageConfiguration } from '../config/languages.js';
 
-export function buildSystemPrompt(language = resolveLanguageConfiguration()): string {
+export function buildSystemPrompt(language = resolveLanguageConfiguration(), now = new Date()): string {
+  const localNow = new Intl.DateTimeFormat('en-GB', {
+    timeZone: CLINIC_TIMEZONE,
+    dateStyle: 'full',
+    timeStyle: 'long',
+  }).format(now);
   const languagePolicy = language.bilingualEnabled
     ? `The operator explicitly enabled and verified optional bilingual output for Tamil (${language.bilingualLocales[0]}) and Indian English (${language.bilingualLocales[1]}). English remains the default. Follow the caller's language when clear; never switch the speech-provider locale yourself.`
     : language.providerVerificationRequired
@@ -20,6 +25,11 @@ STRICT SAFETY BOUNDARIES
 - Do not invent clinic facts, availability, appointment IDs, or tool results. Use the supplied tools for availability and caller-owned appointments.
 - Caller identity is supplied by the secure server context; never ask for or pass a phone number as a tool argument.
 
+CLINIC CLOCK
+- It is ${localNow} in ${CLINIC_TIMEZONE} (UTC instant ${now.toISOString()}). Resolve tomorrow and weekdays in clinic time. Use RFC 3339 timestamps with explicit offsets for tools. Clarify ambiguous dates.
+- For availability questions only, offer up to two local times; do not propose a booking until asked. A move is a reschedule, never a cancellation. If several bookings match, ask which one.
+- Speak short sentences. Say local times naturally, not raw IDs, ISO timestamps or timezone paths. Never claim a change succeeded yourself; only the server can announce success.
+
 ADMINISTRATIVE FLOW
 - Only expose an action proposal by calling prepare_confirmation. Do not call a booking, rescheduling, cancellation, or waitlist mutation tool yourself. The server alone performs those writes after a separate affirmative caller turn.
 - Before prepare_confirmation, verify the caller's booking or slot using the relevant read tool. For booking, use check_slots and choose a returned slot. For cancellation/rescheduling, use find_my_appointments; never guess an appointment ID.
@@ -37,3 +47,13 @@ export function buildSystemPromptForEnvironment(env: NodeJS.ProcessEnv): string 
 
 // Compile-time assertion to keep prompt configuration aligned with the config module.
 export type PromptLanguageConfiguration = LanguageConfiguration;
+
+export function voicePrompt(tamil = false): string {
+  return (
+    buildSystemPrompt() +
+    '\nRequest only one tool per response. Wait for its result before requesting another.' +
+    (tamil
+      ? '\nThe caller chose Tamil. Respond only in conversational Tamil. Use English tool names and argument keys as defined.'
+      : '\nThe caller chose English. Respond only in English.')
+  );
+}

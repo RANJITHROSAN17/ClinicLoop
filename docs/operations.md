@@ -31,11 +31,11 @@
 - Use a dedicated demo number/project, a spending limit or alert if available, and verified test destinations. Check voice/SMS country permissions and the number's capabilities before recording.
 - Set `SMS_MODE=twilio` only for a rehearsed live path. Keep message volume low; do not loop, load-test, or repeatedly send offers to real numbers.
 - In trial accounts, destination verification, trial notices, and restrictions may affect what judges hear or receive. Test the exact numbers and countries in advance. Have the no-network simulator ready as fallback.
-- The app's mock transport protects local runs, but `AGENT_MODE=auto` with a model API key can still incur model-provider charges. Use `AGENT_MODE=mock` when a deterministic zero-model-cost rehearsal is required.
+- The app's mock transport protects local runs, but `AGENT_MODE=gemini` or `AGENT_MODE=auto` with an OpenAI key can still incur model-provider charges. Use `AGENT_MODE=mock` when a deterministic zero-model-cost rehearsal is required.
 
 ## Language and provider verification
 
-The guaranteed default is `DEFAULT_LANGUAGE=en`; the normal ConversationRelay speech locale remains `en-US`. `ENABLE_BILINGUAL_TAMIL` is false unless explicitly requested. Tamil (`ta-IN`) and Indian English (`en-IN`) are usable in bilingual prompts only when `CONVERSATION_RELAY_BILINGUAL_VERIFIED=true` is also set by an operator after verifying **both** STT recognition and TTS voice support for both locales on the exact Twilio account/provider. Verify real language switching and pronunciation with a test call. These flags do not discover provider capabilities or automatically provision a voice. Judges should keep both variables unset/false to avoid unsupported-voice errors.
+The guaranteed default is `DEFAULT_LANGUAGE=en`; the normal ConversationRelay speech locale remains `en-US`. `ENABLE_BILINGUAL_TAMIL` is false unless explicitly requested. Tamil (`ta-IN`) and Indian English (`en-IN`) are selectable with keypad 2 and 1 respectively only when `CONVERSATION_RELAY_BILINGUAL_VERIFIED=true` is also set by an operator after verifying **both** STT recognition and TTS voice support for both locales on the exact Twilio account/provider. Verify real language switching and pronunciation with a test call. Also configure the provider and voice profiles in the [launch guide](launch.md). These flags do not discover provider capabilities or automatically provision a voice. Judges should keep both variables unset/false to avoid unsupported-voice errors.
 
 ## Demo-number continuity: February 4–16, 2027
 

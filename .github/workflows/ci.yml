@@ -23,5 +23,11 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Build production server
+        run: npm run build
+
       - name: Test (mock providers, no secrets required)
         run: npm test
+
+      - name: Validate deployment image
+        run: docker build -t clinicloop:ci .

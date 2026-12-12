@@ -176,6 +176,26 @@ describe('waitlist acceptance and expiry', () => {
     }
   });
 
+  it('rolls an unanswered hold to a second eligible caller without an inbound SMS, then releases it', () => {
+    const { database, service } = fixture();
+    try {
+      const { slotId, appointmentId } = addSlotAndAppointment(database);
+      addWaitlist(database, 'a-owner', {phone: OWNER});
+      addWaitlist(database, 'a-partial', { start: '2026-12-11T04:15:00.000Z' });
+      addWaitlist(database, 'b-first');
+      addWaitlist(database, 'c-second', { phone: SECOND });
+      const result = service.cancelAppointment({ appointmentId, confirmed: true, confirmationId: challenge(service, appointmentId) }, OWNER);
+      expect(result.waitlistOffer?.waitlistEntryId).toBe('b-first');
+      const later = new Date(NOW.getTime() + 16 * 60_000);
+      const next = expireWaitlistOffers(database, later);
+      expect(next.replacementOffers).toMatchObject([{slotId, waitlistEntryId: 'c-second'}]);
+      expect(expireWaitlistOffers(database, later).replacementOffers).toHaveLength(0);
+      expect(database.prepare('SELECT status FROM slots').get()).toEqual({status: 'held'});
+      expireWaitlistOffers(database, new Date(NOW.getTime() + 32 * 60_000));
+      expect(database.prepare('SELECT status FROM slots').get()).toEqual({status: 'available'});
+    } finally { database.close(); }
+  });
+
   it('expires unanswered offers, releases the slot, and expires the offered waitlist entry', () => {
     const { database, service } = fixture();
     try {

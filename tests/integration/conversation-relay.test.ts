@@ -179,7 +179,7 @@ describe('ConversationRelay local integration', () => {
       socket = await connect(local.url);
       const bookingReadback = await prompt(socket, 'I want to book a general consultation.');
       expect(bookingReadback).toContain('Please confirm: book a general consultation');
-      expect(bookingReadback).toContain('Asia/Kolkata');
+      expect(bookingReadback).toContain('India time');
       expect(bookingReadback).toMatch(/\d{1,2}:\d{2}/);
       expect(database.prepare("SELECT COUNT(*) AS count FROM appointments WHERE status = 'booked'").get()).toEqual({ count: 0 });
 
@@ -212,6 +212,40 @@ describe('ConversationRelay local integration', () => {
       expect(log.metadata_json).not.toContain('book a general consultation');
     } finally {
       if (socket) await closeSocket(socket);
+      await local.close();
+      database.close();
+    }
+  });
+
+  it('requires a fresh read-back after barge-in and moves rather than cancelling', async () => {
+    useTestEnvironment();
+    const database = openDatabase({ databasePath: ':memory:' });
+    insertSlot(database, 'first', new Date(Date.now() + 86_400_000));
+    insertSlot(database, 'second', new Date(Date.now() + 2 * 86_400_000));
+    const local = await startServer(createHttpServer(createApp({ database, ...quietSmsOptions(database) })));
+    const socket = await connect(local.url);
+    try {
+      expect(await prompt(socket, 'Any general consultation openings?')).toContain('next opening');
+      expect(await prompt(socket, 'Book a general consultation')).toContain('Please confirm');
+      socket.send(JSON.stringify({type: 'interrupt', utteranceUntilInterrupt: 'Please confirm'}));
+      await prompt(socket, 'Yes');
+      expect(database.prepare('SELECT id FROM appointments').all()).toHaveLength(0);
+      await prompt(socket, 'Book a general consultation');
+      await prompt(socket, 'yes');
+      expect(await prompt(socket, 'Reschedule my appointment')).toContain('confirm: move');
+      expect(await prompt(socket, 'yes')).toContain('has been moved');
+      expect(database.prepare('SELECT slot_id,status FROM appointments').all()).toEqual([{slot_id:'second',status:'booked'}]);
+      await prompt(socket, 'Cancel my appointment');
+      socket.send(JSON.stringify({type: 'dtmf', digit: '0'}));
+      await receiveText(socket);
+      await prompt(socket, 'yes');
+      expect(database.prepare('SELECT status FROM appointments').get()).toEqual({status:'booked'});
+      expect(await prompt(socket,'Waitlist for a vaccination for the next seven days. I consent to SMS offers.')).toContain('join the SMS waitlist');
+      expect(database.prepare('SELECT id FROM waitlist').all()).toHaveLength(0);
+      expect(await prompt(socket,'yes')).toContain('on the SMS waitlist');
+      expect(database.prepare('SELECT sms_consent FROM waitlist').get()).toEqual({sms_consent:1});
+    } finally {
+      await closeSocket(socket);
       await local.close();
       database.close();
     }

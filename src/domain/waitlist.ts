@@ -74,11 +74,13 @@ export function createNextWaitlistOffer(
     WHERE appointment_type = ?
       AND status = 'waiting'
       AND sms_consent = 1
-      AND window_start_utc < ?
-      AND window_end_utc > ?
+      AND window_start_utc <= ?
+      AND window_end_utc >= ?
+      AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = ?
+        AND a.status = 'cancelled' AND a.patient_phone_e164 = waitlist.patient_phone_e164)
     ORDER BY created_at_utc ASC, id ASC
     LIMIT 1
-  `).get(slot.appointment_type, slot.ends_at_utc, slot.starts_at_utc) as EligibleWaitlistEntry | undefined;
+  `).get(slot.appointment_type, slot.starts_at_utc, slot.ends_at_utc, slot.id) as EligibleWaitlistEntry | undefined;
   if (!candidate) return null;
 
   const nowIso = now.toISOString();
@@ -106,7 +108,7 @@ export function createNextWaitlistOffer(
     throw new ClinicLoopError('WAITLIST_NOT_FOUND', 'The selected waitlist entry is no longer eligible.');
   }
 
-  const body = `${CLINIC_NAME}: an earlier ${candidate.appointment_type.replaceAll('_', ' ')} slot is available for ${formatClinicTime(slot.starts_at_utc)} (${CLINIC_TIMEZONE}). Reply YES ${claimCode} within 15 minutes to accept.`;
+  const body = `${CLINIC_NAME}: an earlier ${candidate.appointment_type.replaceAll('_', ' ')} slot is available for ${formatClinicTime(slot.starts_at_utc)} (${CLINIC_TIMEZONE}). Reply YES ${claimCode} before ${formatClinicTime(expiresAtUtc)} to accept.`;
   database.prepare(`
     INSERT INTO sms_outbox (
       id, idempotency_key, to_phone_e164, message_type, body, status, attempt_count, created_at_utc
@@ -150,7 +152,7 @@ export function expireWaitlistOffers(database: Database.Database, now = new Date
       database.prepare("UPDATE sms_outbox SET status = 'failed' WHERE idempotency_key = ? AND status = 'queued'").run(`waitlist-offer:${offer.id}`);
       const released = database.prepare("UPDATE slots SET status = 'available' WHERE id = ? AND status = 'held'").run(offer.slot_id);
       if (released.changes === 1 && Date.parse(offer.starts_at_utc) > now.getTime()) {
-        const replacement = createNextWaitlistOffer(database, offer, now);
+        const replacement = createNextWaitlistOffer(database, { ...offer, id: offer.slot_id }, now);
         if (replacement) replacementOffers.push(replacement);
       }
     }

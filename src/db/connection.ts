@@ -36,3 +36,17 @@ export function openDatabase(options: OpenDatabaseOptions = {}): Database.Databa
 
   return database;
 }
+
+export function bindSmsEnvironment(database: Database.Database, mode: 'mock' | 'twilio'): void {
+  database.transaction(() => {
+    const current = database.prepare('SELECT mode FROM sms_environment').get() as {mode: string} | undefined;
+    if (current?.mode === mode) return;
+    // An unmarked legacy database may contain test destinations, queued or failed messages.
+    const occupied = database.prepare(`SELECT 1 FROM appointments UNION ALL SELECT 1 FROM waitlist
+      UNION ALL SELECT 1 FROM sms_outbox LIMIT 1`).get();
+    if (current || (mode === 'twilio' && occupied)) {
+      throw new Error('SMS environment mismatch. Choose a fresh DATABASE_PATH for this SMS mode.');
+    }
+    database.prepare('INSERT INTO sms_environment VALUES (1, ?)').run(mode);
+  }).immediate();
+}

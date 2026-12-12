@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import twilio from 'twilio';
+import { publicHttpUrl } from '../server/twilio-signature.js';
 import { normalizePhoneE164 } from '../domain/validation.js';
 
 export interface SmsMessage {
@@ -75,6 +76,7 @@ export class TwilioSmsTransport implements SmsTransport {
       to,
       from: this.#from,
       body: message.body,
+      statusCallback: publicHttpUrl(process.env.TWILIO_PUBLIC_BASE_URL ?? '', '/sms/status'),
     });
     // A hung provider request must not stall the outbox loop or the caller's turn.
     // If this timeout wins, the outbox records a failed attempt; a very late
