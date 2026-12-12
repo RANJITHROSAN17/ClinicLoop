@@ -1,3 +1,4 @@
+import { stalePages } from '../scripts/version-pages.js';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -98,4 +99,8 @@ it('expires a stale patient proposal and a three-caller hold without accepting l
   const result = chain(reply, 'B', 'sms');
   expect(result.answer).toContain('rejected');
   expect(result.messages[0].phone).toBe('C');
+});
+
+it('keeps cached preview assets in sync with each published interface', () => {
+  expect(stalePages(), 'Run npm run pages:version after changing the Pages assets').toEqual([]);
 });
