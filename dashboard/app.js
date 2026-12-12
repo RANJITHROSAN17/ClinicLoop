@@ -165,6 +165,7 @@ function render() {
     waitlist_offer: 'Waitlist offer',
     waitlist_accepted: 'Claim confirmation',
     recovered: 'Slot recovered',
+    moved: 'Visit moved earlier',
     call: 'Voice call',
   };
   $('events').innerHTML =
@@ -172,12 +173,12 @@ function render() {
       .slice(0, tab === 'activity' ? 40 : 4)
       .map(
         (e) =>
-          `<div class="event">${box({ call: 'phone', appointment: 'calendar', waitlist: 'users', recovered: 'recovery' }[e.kind] || 'sms', e.kind === 'appointment_cancellation' ? 'amber' : e.kind === 'waitlist_offer' ? 'purple' : e.kind === 'appointment' ? 'blue' : '')}<div><b>${titles[e.kind]}</b><span>${['call', 'recovered', 'appointment', 'waitlist'].includes(e.kind) ? '' : 'SMS · '}${label(e.detail)}${e.ending ? ' · ••• ' + escapeText(e.ending) : ''}</span></div><time>${time(e.at)}</time></div>`,
+          `<div class="event">${box({ call: 'phone', appointment: 'calendar', waitlist: 'users', recovered: 'recovery' }[e.kind] || 'sms', e.kind === 'appointment_cancellation' ? 'amber' : e.kind === 'waitlist_offer' ? 'purple' : e.kind === 'appointment' ? 'blue' : '')}<div><b>${titles[e.kind]}</b><span>${['call', 'recovered', 'moved', 'appointment', 'waitlist'].includes(e.kind) ? '' : 'SMS · '}${label(e.detail)}${e.ending ? ' · ••• ' + escapeText(e.ending) : ''}</span></div><time>${time(e.at)}</time></div>`,
       )
       .join('') || '<div class="empty">Waiting for the first call.</div>';
   $('update').textContent = demo
     ? 'Fictional data · No calls or SMS sent'
-    : `Last synced ${time(view.now)} · Refreshes every 2s`;
+    : `Moved earlier: ${view.moved} · ${view.minutesEarlier} minutes earlier in total · Last synced ${time(view.now)} · Refreshes every 2s`;
   countdown();
 }
 function countdown() {

@@ -98,13 +98,14 @@ async function check() {
 }
 
 async function checkModel(agent: ReturnType<typeof createAgentProvider>) {
+  console.log(`Checking ${agent.mode} with streaming and scheduling tools...`);
   const begin = Date.now();
   const result = await agent.complete(
     [{ role: 'user', content: 'Check availability for general consultations tomorrow. Do not book.' }],
     AbortSignal.timeout(10000),
   );
   if (result.toolCalls[0]?.name !== 'check_slots')
-    throw new Error('Expected an availability tool call. Review model configuration.');
+    throw new Error('Model responded but did not request check_slots.');
   console.log(
     `${agent.mode} returned check_slots in ${Date.now() - begin}ms. Still test a real call and SMS manually.`,
   );
@@ -117,14 +118,28 @@ check().catch((error) => {
     !process.argv.includes('--providers') &&
     !process.argv.includes('--model-only');
   if (process.argv.includes('--model-only')) {
+    const known = new Set([
+      'Model responded but did not request check_slots.',
+      'Incomplete Gemini response: token limit reached.',
+      'Gemini returned a malformed tool call.',
+      'Incomplete Gemini response.',
+      'Unexpected Gemini tool call.',
+      'Select AGENT_MODE=gemini or openai first.',
+    ]);
+    const hints: Record<number, string> = {
+      400: 'Provider rejected the request. Check model compatibility with the scheduling tools.',
+      401: 'Check your API key.',
+      403: 'Check project permissions and key restrictions.',
+      404: 'Model or endpoint unavailable. Check the model ID and generation access.',
+      429: 'Model quota or rate limit reached.',
+    };
     const status = error?.status;
-    console.error(
-      status === 429
-        ? 'Model quota or rate limit reached.'
-        : status === 404
-          ? 'Model not found. Check the model ID in AI Studio.'
-          : 'Model check failed. Verify AGENT_MODE, key, model ID, network access and function calling support.',
-    );
+    if (Number.isInteger(status) && status >= 400 && status <= 599)
+      console.error(`Model API HTTP ${status}: ${hints[status] ?? 'Provider request failed.'}`);
+    else if (error instanceof Error && known.has(error.message)) console.error(error.message);
+    else if (['TimeoutError', 'AbortError', 'APIConnectionTimeoutError'].includes(error?.name))
+      console.error('Model request timed out or was interrupted.');
+    else console.error('Model check failed. Verify AGENT_MODE, key, model ID and network access.');
     process.exitCode = 1;
     return;
   }

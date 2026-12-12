@@ -74,6 +74,10 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
         orchestrator.handleTurn(session, text, session.beginTurn().signal, progress);
       expect(await ask('Book a vaccination')).toContain('Please confirm: book');
       expect(progress).toHaveBeenCalledWith('check_slots');
+      for (const [, init] of fetchStub.mock.calls) {
+        expect(new Headers(init?.headers).has('X-Server-Timeout')).toBe(false);
+        expect(init?.signal).toBeTruthy();
+      }
       const request = JSON.parse(String(fetchStub.mock.calls[1]![1]!.body));
       expect(request.contents[1].parts[0]).toMatchObject(lookup);
       expect(request.contents[2].parts[0].functionResponse).toMatchObject({
@@ -87,6 +91,18 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
         'find_my_appointments',
         'prepare_confirmation',
       ]);
+      const [lookupSchema, findSchema, draftSchema] = request.tools[0].functionDeclarations;
+      expect(lookupSchema.parameters).toMatchObject({
+        type: 'OBJECT',
+        properties: { limit: { type: 'INTEGER' }, appointmentType: { type: 'STRING' } },
+      });
+      expect(lookupSchema).not.toHaveProperty('parametersJsonSchema');
+      expect(findSchema).not.toHaveProperty('parameters');
+      const types = ['general_consultation', 'follow_up', 'vaccination'];
+      expect(lookupSchema.parameters.properties.appointmentType.enum).toEqual(types);
+      expect(draftSchema.parameters.properties.appointmentType.enum).toEqual([...types, 'not_applicable']);
+      expect(draftSchema.parameters.properties.smsConsent.type).toBe('BOOLEAN');
+      expect(draftSchema.parameters.required).toContain('smsConsent');
       expect(database.prepare('SELECT id FROM appointments').all()).toHaveLength(0);
       expect(await ask('yes')).toContain('is booked');
       expect(fetchStub).toHaveBeenCalledTimes(2);
@@ -94,6 +110,18 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
     } finally {
       database.close();
     }
+  });
+  it.each(['cancel', 'reschedule'])('normalizes the unused appointment type for %s', async (action) => {
+    const args = { action, appointmentType: 'not_applicable', appointmentId: 'existing' };
+    const stub = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(stream([{ functionCall: { name: 'prepare_confirmation', args } }]));
+    vi.stubGlobal('fetch', stub);
+    const result = await createAgentProvider(config).complete(
+      [{ role: 'user', content: action }],
+      new AbortController().signal,
+    );
+    expect(JSON.parse(result.toolCalls[0]!.arguments)).toEqual({ ...args, appointmentType: '' });
   });
   it('streams text, discards incomplete responses and respects caller abort', async () => {
     const stub = vi
@@ -109,6 +137,24 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
     ctrl.abort();
     await expect(run()).rejects.toMatchObject({ name: 'AbortError' });
     expect(stub).toHaveBeenCalledTimes(2);
+  });
+  it('accepts an unspecified intermediate finish but still requires a final STOP', async () => {
+    const partial = {
+      candidates: [{ finishReason: 'FINISH_REASON_UNSPECIFIED', content: { parts: [{ text: 'One' }] } }],
+    };
+    const stop = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: ' question.' }] } }] };
+    const sse = (...chunks: unknown[]) =>
+      new Response(chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\n\n').join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(sse(partial, stop)).mockResolvedValueOnce(sse(partial)),
+    );
+    const agent = createAgentProvider(config);
+    const run = () => agent.complete([{ role: 'user', content: 'Hello' }], new AbortController().signal);
+    expect(await run()).toEqual({ text: 'One question.', toolCalls: [] });
+    await expect(run()).rejects.toThrow('Incomplete');
   });
   it('does not retry a quota error or fall back to another model', async () => {
     const stub = vi

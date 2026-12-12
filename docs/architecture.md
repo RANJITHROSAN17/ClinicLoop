@@ -11,6 +11,8 @@ flowchart LR
   Relay <-->|setup, prompt, interrupt, text| Handler[Relay handler]
   Handler --> Orchestrator[Turn orchestrator]
   Orchestrator <--> Provider[LLM provider interface<br/>mock, Gemini or OpenAI]
+  Orchestrator -->|Status or confirmed withdrawal| Return[Caller-bound self-service]
+  Return --> SQLite
   Orchestrator --> Registry[Strict tool registry]
   Registry --> Domain[SchedulingService]
   Msg -->|signed POST /sms/inbound| SmsHook[SMS webhook]
@@ -33,18 +35,30 @@ The product is intentionally split into a conversational boundary and a determin
 5. Booking/rescheduling/cancellation and the associated waitlist handoff run through SQLite immediate transactions and database constraints. A released future slot is held for at most one active offer. Candidate selection is FIFO among opted-in entries whose appointment type and time window match.
 6. Waitlist offers and their outbox messages are inserted in the release transaction. Confirmation messages are enqueued separately after the change. The dispatcher claims rows with a lease, tracks attempts, masks phone numbers in logs, and does not reverse a committed appointment if a send fails.
 
+## Return calls and time constraints
+
+English schedule checks use the server-associated number, not a caller-supplied ID or model history. They read the next booked start and active request/hold status, never the claim code. A status check clears an unfinished proposal. A single request can be withdrawn after a fresh read-back. The server binds it to the current request and offer IDs in the session, rechecks both inside an immediate transaction, and releases a held time to another eligible caller. Multiple requests require staff help. Withdrawal stops that request, not all messaging. In-flight messages may still arrive; their old codes no longer work.
+
+Slot search requires the entire scheduled visit inside the tool window. Booking and rescheduling check for caller overlaps during proposal and again under the write lock. The old visit being moved is excluded, and appointments that touch at a boundary are allowed. Time extraction from unrestricted speech still needs live testing.
+
 ## SMS claim sequence
 
-1. The signed Twilio inbound webhook at `POST /sms/inbound` reads `From`, `Body`, and the provider message identifier. It accepts only case-insensitive, whitespace-tolerant `YES <8-hex-code>` messages.
+1. The signed Twilio inbound webhook at `POST /sms/inbound` reads `From`, `Body`, and the provider message identifier. It accepts only case-insensitive, whitespace-tolerant `YES`, `MOVE` or `PASS` followed by a space and an eight-character hex code.
 2. The sender must match the E.164 phone on the offer. The service compares the submitted code hash, expiry, and held-slot state inside the claim transaction.
 3. The winning transaction books the slot, marks the offer accepted, and marks the waitlist entry booked. SQLite serializes competing writers and the active appointment index permits only one winner.
 4. A stable idempotency key queues the confirmation SMS. Replays, invalid codes, wrong senders, expired offers, and concurrent losers do not create a second booking. Expiry releases the hold and atomically offers the slot to the next eligible caller.
+
+## Earlier appointments without duplicate bookings
+
+Before offering, the service skips a phone with an outstanding offer, a conflicting visit of another type, multiple upcoming bookings of the requested type or an existing visit as early as the opening. With exactly one later visit of that type, `waitlist_moves` binds the offer to the existing appointment, slot and original start. The appointment stays intact until a sender-bound `MOVE` authorizes that specific change. A plain `YES` cannot move it. The service rechecks the current schedule at acceptance, updates the existing appointment and offers the prior slot in the same immediate transaction. A stale offer cannot create a replacement appointment. `PASS` preserves the request for other times, excludes the same recipient for this slot and immediately tries the next candidate. It is not a messaging opt-out. Configure provider opt-out handling separately.
+
+The dashboard counts accepted new bookings separately from accepted moves. Minutes earlier are summed from the two scheduled start times for each accepted move, not time saved by staff. The totals represent historical actions, not unique people or attended visits.
 
 ## Delivery and recovery
 
 `startServer` starts a single in-process maintenance loop. On startup and every two seconds, it expires stale holds even without an inbound message and drains a bounded outbox batch unless one is already running. Live network sends never block a voice turn or inbound claim response. Mock sends may flush immediately; simulated rows retain a mock SID and are excluded from dispatch. Expired or accepted offers cannot be freshly dispatched. Signed `/sms/status` terminal receipts are joined by provider SID; HTTP API acceptance alone is not labeled delivered. Reconcile uncertain provider outcomes manually: a crash between provider acceptance and the database update can still lead to a repeated send after the lease expires.
 
-Read-backs are validated before speech. Interruptions and keypad input invalidate pending proposals. Gemini uses the Google Gen AI streaming SDK, returns function results with the original call context, and rejects incomplete or parallel calls. The OpenAI SSE client assembles fragmented tool arguments. A recognized read tool can immediately stream a fixed acknowledgement (`last:false`) to Relay, otherwise a slow turn gets one after 1.8 seconds. Only the final validated reply closes the turn. Free-form model deltas and partial arguments are never spoken. Requests have an eight-second provider timeout with no automatic retries and an overall twelve-second model-turn budget. The prompt includes clinic-local and UTC timestamps. Caller number association is **not** strong identity verification. Use fictional records only.
+Read-backs are validated before speech. Interruptions and keypad input invalidate pending proposals. Gemini uses the Google Gen AI streaming SDK, returns function results with the original call context, and rejects incomplete or parallel calls. The OpenAI SSE client assembles fragmented tool arguments. A recognized read tool can immediately stream a fixed acknowledgement (`last:false`) to Relay, otherwise a slow turn gets one after 1.8 seconds. Only the final validated reply closes the turn. Free-form model deltas and partial arguments are never spoken. Requests have an eight-second client-side timeout with no automatic retries and an overall twelve-second model-turn budget. Gemini uses an abort signal, not an eight-second server deadline (the API requires at least ten seconds for explicit deadlines). The prompt includes clinic-local and UTC timestamps. Caller number association is **not** strong identity verification. Use fictional records only.
 
 ## Components and data
 

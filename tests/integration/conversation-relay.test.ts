@@ -199,6 +199,7 @@ describe('ConversationRelay local integration', () => {
 
       const cancelledResponse = await prompt(socket, 'Yes.');
       expect(cancelledResponse).toContain('appointment is cancelled');
+      expect(cancelledResponse).not.toContain('waitlist');
       expect(database.prepare('SELECT status FROM appointments WHERE id = ?').get(appointment.id)).toEqual({ status: 'cancelled' });
       expect(database.prepare('SELECT status FROM slots WHERE id = ?').get(appointment.slot_id)).toEqual({ status: 'held' });
       expect(database.prepare("SELECT COUNT(*) AS count FROM waitlist_offers WHERE status = 'queued'").get()).toEqual({ count: 1 });
@@ -247,6 +248,11 @@ describe('ConversationRelay local integration', () => {
       expect(database.prepare('SELECT id FROM waitlist').all()).toHaveLength(0);
       expect(await prompt(socket,'yes')).toContain('on the SMS waitlist');
       expect(database.prepare('SELECT sms_consent FROM waitlist').get()).toEqual({sms_consent:1});
+      expect(await prompt(socket, 'Check my schedule')).toContain('You are on the waitlist');
+      expect(await prompt(socket, 'Leave the waitlist')).toContain('Any booked visit stays in place');
+      expect(await prompt(socket, 'yes')).toContain('left the waitlist');
+      expect(await prompt(socket, 'When is my appointment?')).toContain('Your next appointment is');
+      expect(database.prepare('SELECT status FROM waitlist').get()).toEqual({status:'withdrawn'});
     } finally {
       await closeSocket(socket, server);
       await local.close();

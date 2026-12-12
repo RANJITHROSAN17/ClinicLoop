@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/5bcdc52f8b1731e1480f3efa66b311bc9338e1dd.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
-</p>
-
-<p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-087a70?style=flat-square"></a>
   <a href=".github/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/RANJITHROSAN17/ClinicLoop/actions/workflows/ci.yml/badge.svg"></a>
   <a href="package.json"><img alt="Node.js 22" src="https://img.shields.io/badge/Node.js-22-22585c?style=flat-square"></a>
   <a href="tsconfig.json"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/fece81270830034f26e72623422fdef3041205b8.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
 </p>
 
 [![ClinicLoop — Turn a cancellation into someone else’s appointment. The demo dashboard shows the 9:30 AM opening held for a waitlisted caller.](docs/assets/clinicloop.png)](#try-the-demo)
@@ -25,7 +25,9 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-## One cancellation, two patients
+**Track 1 · Twilio Voice AI Hackathon** — [Submission kit](docs/submission.md) · [Judge field guide](docs/assets/field-guide.pdf) · [50-second simulated walkthrough](docs/assets/rehearsal.mp4) · [Devpost copy](docs/devpost.md)
+
+## One cancellation, two patients helped
 
 A 9:30 appointment opens up. The receptionist could call down a list, leave messages and wait for someone to call back. ClinicLoop connects the cancellation and the replacement booking in one workflow.
 
@@ -35,7 +37,17 @@ A 9:30 appointment opens up. The receptionist could call down a list, leave mess
 | **2 · Offer by text.** The oldest eligible waitlist request with SMS consent gets the first offer. | The opening is **held** for up to 15 minutes, not offered to everyone at once. |
 | **3 · Claim by reply.** The recipient sends `YES <code>` from the number that received the offer. | The slot is **booked** by the new caller. **Slots recovered** increases by one. |
 
-If the offer expires, ClinicLoop tries the next eligible request or reopens the slot. **A recovery counts only when someone accepts**, not when a message is sent. It measures a replacement booking, not attendance or revenue.
+**What if the first person already has a later appointment?** ClinicLoop offers a move, not a second booking. Their later visit stays booked unless they reply `MOVE <code>`. The clinic can then offer the freed time to the next eligible caller. `PASS <code>` skips just this opening without losing a place on the waitlist. An unanswered offer expires and the slot rolls forward or reopens.
+
+In the three-caller rehearsal, B gets a visit **24 hours earlier** and C claims B’s old time. That is **one new booking and one earlier visit**, not two recovered appointments. These are fictional scheduling outcomes, not attendance, cost savings or clinical results.
+
+### Everyday calls to try
+
+- **“Did my booking go through?”** Check the next visit and waitlist status associated with the calling number. A temporary hold is not a booking.
+- **“Take me off the waiting list and keep my appointment.”** Confirm the withdrawal separately. Any current offer rolls forward; booked visits stay intact. `PASS` skips one opening instead.
+- **“I have to leave by 9:45 am.”** Search checks the entire scheduled visit against the requested window. A 9:30–10 visit does not fit. This cannot guarantee on-time care.
+
+These are English examples for the Node agent. Use fictional details only. Caller ID is not patient authentication. See the [daily scenario test plan](docs/submission.md#everyday-scenario-review).
 
 ## Try the demo
 
@@ -56,7 +68,7 @@ To test a correction, choose **Try your own request** and type `Book a follow-up
 
 ### Windows quick start
 
-1. [Download the two-phone rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/5bcdc52f8b1731e1480f3efa66b311bc9338e1dd.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
+1. [Download the rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/fece81270830034f26e72623422fdef3041205b8.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
 2. Install Node.js 22. Open the extracted folder containing `package.json` in VS Code and select **Terminal → New Terminal**.
 3. In PowerShell, run:
 
@@ -66,6 +78,8 @@ npm.cmd run judge
 ```
 
 Open **[localhost:3200](http://localhost:3200)** on the same laptop. No keys are needed for the default rehearsal. Phone A books, Phone B joins the waitlist, then A cancels. Reply from B with the code shown in its simulated SMS. Stop the server with **Ctrl+C**.
+
+**Try the three-caller scenario:** [Open the recovery rehearsal](http://localhost:3200/?chain=1) with the same server running. It starts with two fictional bookings and two waitlist opt-ins. Cancel and confirm on A. On B select **Use MOVE → Send**, then on C select **Use YES → Send**. Start over and try **Use PASS** on B instead. This scenario runs on the Node server, not the scripted Pages site.
 
 For optional Gemini setup, see [the laptop guide](docs/development.md#optional-use-gemini-from-your-laptop-without-twilio). Gemini requests consume quota; calls and texts remain simulated.
 

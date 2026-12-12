@@ -67,13 +67,15 @@ export async function createRehearsal() {
         await outboxDispatcher.dispatchQueued();
         const offerId = nextOffer();
         const message = transport.sentMessages.find((m) => m.idempotencyKey === `waitlist-offer:${offerId}`);
-        const claimCode = message?.body.match(/YES ([A-F0-9]{8})/)?.[1];
+        const reply = message?.body.match(/Reply (YES|MOVE) ([A-F0-9]{8})/);
+        const claimCode = reply?.[2];
+        const command = reply?.[1] === 'MOVE' ? 'MOVE' : 'YES';
         question = 'Waitlist · simulated SMS';
         if (!offerId || !message || !claimCode) {
           answer = 'There is no active offer to claim.';
           return;
         }
-        const accepted = service.acceptWaitlistOffer({ offerId, claimCode }, message.to);
+        const accepted = service.acceptWaitlistOffer({ offerId, claimCode, command }, message.to);
         service.sendConfirmation(
           {
             appointmentId: accepted.appointmentId,
@@ -83,7 +85,10 @@ export async function createRehearsal() {
           message.to,
         );
         await outboxDispatcher.dispatchQueued();
-        answer = 'The held slot is now booked by the waitlisted caller. No real SMS was sent.';
+        answer =
+          command === 'MOVE'
+            ? 'The visit moved earlier. No real SMS was sent.'
+            : 'The held slot is now booked by the waitlisted caller. No real SMS was sent.';
       },
       close() {
         owner.close();

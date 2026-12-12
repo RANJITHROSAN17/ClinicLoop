@@ -5,7 +5,7 @@ import type Database from 'better-sqlite3';
 import { normalizePhoneE164 } from '../domain/validation.js';
 import { ClinicLoopError } from '../domain/errors.js';
 import type { SchedulingService } from '../domain/scheduling.js';
-import { expireWaitlistOffers } from '../domain/waitlist.js';
+import { expireWaitlistOffers, parseOfferReply, passWaitlistOffer } from '../domain/waitlist.js';
 import type { OutboxDispatcher } from '../services/outbox.js';
 import { maskPhone } from '../services/twilio-sms.js';
 import { publicHttpUrl, validateTwilioSignature } from './twilio-signature.js';
@@ -153,13 +153,12 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
       return;
     }
     const text = bodyValue(request, 'Body') ?? '';
-    const match = /^\s*YES\s+([A-F0-9]{8})\s*$/i.exec(text);
-    if (!match?.[1]) {
-      console.info(`Ignored unsupported inbound SMS from=${maskPhone(from)}.`);
+    const parsed = parseOfferReply(text);
+    if (!parsed) {
       invalidReply(response);
       return;
     }
-    const code = match[1].toUpperCase();
+    const { command, code } = parsed;
     const hash = claimHash(code);
     const now = new Date();
     const live = matchingOffers(dependencies.database, from, hash, ['queued', 'sent']);
@@ -184,7 +183,7 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
       }
       const alreadyAccepted = matchingOffers(dependencies.database, from, hash, ['accepted']);
       if (alreadyAccepted.length > 0) {
-        notify(response, 'That waitlist offer has already been used. Your appointment remains confirmed.');
+        notify(response, 'That waitlist offer has already been used. No further changes made.');
         return;
       }
       console.info(`Rejected invalid waitlist claim from=${maskPhone(from)}.`);
@@ -213,10 +212,21 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
     }
 
     try {
+      if (command === 'PASS') {
+        passWaitlistOffer(dependencies.database, {
+          offerId: offer.id,
+          claimCode: code,
+          callerPhone: from,
+          now,
+        });
+        await dependencies.outboxDispatcher.flushSimulation();
+        notify(response, 'Opening skipped. You remain on the waitlist for other matching times.');
+        return;
+      }
       const confirmation = dependencies.database
         .transaction(() => {
           const accepted = dependencies.scheduling.acceptWaitlistOffer(
-            { offerId: offer.id, claimCode: code },
+            { offerId: offer.id, claimCode: code, command },
             from,
           );
           const messageSid = bodyValue(request, 'MessageSid');
@@ -250,7 +260,7 @@ export function registerSmsWebhooks(app: Express, dependencies: SmsWebhookDepend
       ) {
         notify(
           response,
-          'That offer is no longer available. If it has already been claimed, your confirmed appointment will not be changed.',
+          'No change made. Check the exact reply in the offer or call the clinic if your schedule changed.',
         );
         return;
       }

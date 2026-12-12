@@ -36,10 +36,11 @@ const rooms = new WebSocketServer({
   verifyClient: ({ req }: { req: IncomingMessage }) =>
     !live || localJudgeAccess(port, req.socket.remoteAddress, req.headers.host, req.headers.origin),
 });
-rooms.on('connection', (socket) => {
+rooms.on('connection', (socket, request) => {
   socket.on('error', () => socket.terminate());
   if (rooms.clients.size > 16) return socket.close(1013);
-  const room = createJudgeRoom(provider);
+  const chain = request.url === '/session?chain=1';
+  const room = createJudgeRoom(provider, chain);
   let busy = false,
     turns = 0;
   const send = (data: unknown) => {
@@ -69,7 +70,7 @@ rooms.on('connection', (socket) => {
     try {
       const { phone, mode, text } = JSON.parse(raw.toString());
       if (
-        !['A', 'B'].includes(phone) ||
+        !(chain ? ['A', 'B', 'C'] : ['A', 'B']).includes(phone) ||
         !['voice', 'sms', 'interrupt'].includes(mode) ||
         typeof text !== 'string' ||
         !text.trim() ||

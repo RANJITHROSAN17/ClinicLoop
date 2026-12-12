@@ -15,6 +15,7 @@ export type AgentChatMessage =
   | { role: 'tool'; tool_call_id: string; name?: string; content: string };
 
 export type PendingAction =
+  | { action: 'withdraw'; waitlistId: string; offerId: string | null; readback: string; expiresAtMs: number }
   | { action: 'book'; slotId: string; appointmentType: AppointmentType; target: ConfirmationTarget; readback: string; expiresAtMs: number }
   | { action: 'cancel'; originalSlotId: string; appointmentId: string; target: ConfirmationTarget; readback: string; expiresAtMs: number }
   | { action: 'reschedule'; originalSlotId: string; appointmentId: string; newSlotId: string; target: ConfirmationTarget; readback: string; expiresAtMs: number }
