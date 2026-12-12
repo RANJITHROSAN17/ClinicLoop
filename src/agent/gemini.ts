@@ -1,9 +1,44 @@
 import { randomUUID } from 'node:crypto';
-import { GoogleGenAI, type Content, type FunctionDeclaration, type Part } from '@google/genai';
+import {
+  GoogleGenAI,
+  Type,
+  type Schema,
+  type Content,
+  type FunctionDeclaration,
+  type Part,
+} from '@google/genai';
 import type { ChatCompletionTool } from 'openai/resources/chat/completions';
 import type { AgentChatMessage, LlmToolCall } from './call-state.js';
 import type { AgentProvider, AgentResponse, ReadProgress } from './llm.js';
 import { voicePrompt } from './prompts.js';
+
+// Translate only the scheduling tools' flat object schemas to Gemini's native
+// declaration format. The server still validates all arguments before use.
+function declaration(fn: Extract<ChatCompletionTool, { type: 'function' }>['function']): FunctionDeclaration {
+  const base = { name: fn.name, description: fn.description ?? '' };
+  const fields = fn.parameters?.properties ?? {};
+  const properties: Record<string, Schema> = {};
+  for (const [key, field] of Object.entries(fields)) {
+    const type =
+      field.type === 'string'
+        ? Type.STRING
+        : field.type === 'integer'
+          ? Type.INTEGER
+          : field.type === 'boolean'
+            ? Type.BOOLEAN
+            : null;
+    if (!type) throw new Error('Unsupported Gemini tool parameter type.');
+    properties[key] = { type };
+    if (field.description) properties[key].description = field.description;
+    if (field.enum) properties[key].enum = field.enum;
+  }
+  // Do not send an empty OBJECT schema for find_my_appointments.
+  if (!Object.keys(properties).length) return base;
+  return {
+    ...base,
+    parameters: { type: Type.OBJECT, properties, required: fn.parameters?.required as string[] },
+  };
+}
 
 /** Gemini Developer API. Only the application orchestrator is allowed to execute tools. */
 export class GeminiProvider implements AgentProvider {
@@ -24,15 +59,7 @@ export class GeminiProvider implements AgentProvider {
       httpOptions: { timeout: 8000, retryOptions: { attempts: 1 } },
     });
     this.#declarations = tools.flatMap((tool) =>
-      tool.type === 'function'
-        ? [
-            {
-              name: tool.function.name,
-              description: tool.function.description ?? '',
-              parametersJsonSchema: tool.function.parameters,
-            },
-          ]
-        : [],
+      tool.type === 'function' ? [declaration(tool.function)] : [],
     );
   }
 
@@ -97,7 +124,10 @@ export class GeminiProvider implements AgentProvider {
       abortSignal.throwIfAborted();
       const candidate = chunk.candidates?.[0];
       if (!candidate) continue;
-      if (stop || (candidate.finishReason && candidate.finishReason !== 'STOP'))
+      const reason = candidate.finishReason;
+      if (reason === 'MAX_TOKENS') throw new Error('Incomplete Gemini response: token limit reached.');
+      if (reason === 'MALFORMED_FUNCTION_CALL') throw new Error('Gemini returned a malformed tool call.');
+      if (stop || (reason && reason !== 'FINISH_REASON_UNSPECIFIED' && reason !== 'STOP'))
         throw new Error('Incomplete Gemini response.');
       stop = candidate.finishReason === 'STOP';
       for (const part of candidate.content?.parts ?? []) {

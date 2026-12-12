@@ -87,6 +87,15 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
         'find_my_appointments',
         'prepare_confirmation',
       ]);
+      const [lookupSchema, findSchema, draftSchema] = request.tools[0].functionDeclarations;
+      expect(lookupSchema.parameters).toMatchObject({
+        type: 'OBJECT',
+        properties: { limit: { type: 'INTEGER' }, appointmentType: { type: 'STRING' } },
+      });
+      expect(lookupSchema).not.toHaveProperty('parametersJsonSchema');
+      expect(findSchema).not.toHaveProperty('parameters');
+      expect(draftSchema.parameters.properties.smsConsent.type).toBe('BOOLEAN');
+      expect(draftSchema.parameters.required).toContain('smsConsent');
       expect(database.prepare('SELECT id FROM appointments').all()).toHaveLength(0);
       expect(await ask('yes')).toContain('is booked');
       expect(fetchStub).toHaveBeenCalledTimes(2);
@@ -109,6 +118,24 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
     ctrl.abort();
     await expect(run()).rejects.toMatchObject({ name: 'AbortError' });
     expect(stub).toHaveBeenCalledTimes(2);
+  });
+  it('accepts an unspecified intermediate finish but still requires a final STOP', async () => {
+    const partial = {
+      candidates: [{ finishReason: 'FINISH_REASON_UNSPECIFIED', content: { parts: [{ text: 'One' }] } }],
+    };
+    const stop = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: ' question.' }] } }] };
+    const sse = (...chunks: unknown[]) =>
+      new Response(chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\n\n').join(''), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(sse(partial, stop)).mockResolvedValueOnce(sse(partial)),
+    );
+    const agent = createAgentProvider(config);
+    const run = () => agent.complete([{ role: 'user', content: 'Hello' }], new AbortController().signal);
+    expect(await run()).toEqual({ text: 'One question.', toolCalls: [] });
+    await expect(run()).rejects.toThrow('Incomplete');
   });
   it('does not retry a quota error or fall back to another model', async () => {
     const stub = vi
