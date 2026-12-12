@@ -94,6 +94,9 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
       });
       expect(lookupSchema).not.toHaveProperty('parametersJsonSchema');
       expect(findSchema).not.toHaveProperty('parameters');
+      const types = ['general_consultation', 'follow_up', 'vaccination'];
+      expect(lookupSchema.parameters.properties.appointmentType.enum).toEqual(types);
+      expect(draftSchema.parameters.properties.appointmentType.enum).toEqual([...types, 'not_applicable']);
       expect(draftSchema.parameters.properties.smsConsent.type).toBe('BOOLEAN');
       expect(draftSchema.parameters.required).toContain('smsConsent');
       expect(database.prepare('SELECT id FROM appointments').all()).toHaveLength(0);
@@ -103,6 +106,18 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
     } finally {
       database.close();
     }
+  });
+  it.each(['cancel', 'reschedule'])('normalizes the unused appointment type for %s', async (action) => {
+    const args = { action, appointmentType: 'not_applicable', appointmentId: 'existing' };
+    const stub = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(stream([{ functionCall: { name: 'prepare_confirmation', args } }]));
+    vi.stubGlobal('fetch', stub);
+    const result = await createAgentProvider(config).complete(
+      [{ role: 'user', content: action }],
+      new AbortController().signal,
+    );
+    expect(JSON.parse(result.toolCalls[0]!.arguments)).toEqual({ ...args, appointmentType: '' });
   });
   it('streams text, discards incomplete responses and respects caller abort', async () => {
     const stub = vi

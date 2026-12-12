@@ -12,6 +12,8 @@ import type { AgentChatMessage, LlmToolCall } from './call-state.js';
 import type { AgentProvider, AgentResponse, ReadProgress } from './llm.js';
 import { voicePrompt } from './prompts.js';
 
+const UNUSED_TYPE = 'not_applicable';
+
 // Translate only the scheduling tools' flat object schemas to Gemini's native
 // declaration format. The server still validates all arguments before use.
 function declaration(fn: Extract<ChatCompletionTool, { type: 'function' }>['function']): FunctionDeclaration {
@@ -30,7 +32,13 @@ function declaration(fn: Extract<ChatCompletionTool, { type: 'function' }>['func
     if (!type) throw new Error('Unsupported Gemini tool parameter type.');
     properties[key] = { type };
     if (field.description) properties[key].description = field.description;
-    if (field.enum) properties[key].enum = field.enum;
+    // Gemini rejects empty enum members. Only the proposal schema uses an
+    // empty appointment type, for actions that reference an existing booking.
+    if (fn.name === 'prepare_confirmation' && key === 'appointmentType') {
+      properties[key].enum = field.enum.map((value: string) => (value === '' ? UNUSED_TYPE : value));
+      properties[key].description =
+        `Use ${UNUSED_TYPE} for cancel or reschedule. For book or join_waitlist use the requested appointment type.`;
+    } else if (field.enum) properties[key].enum = field.enum;
   }
   // Do not send an empty OBJECT schema for find_my_appointments.
   if (!Object.keys(properties).length) return base;
@@ -139,7 +147,12 @@ export class GeminiProvider implements AgentProvider {
         const name = call.name;
         if (tool || !name || !this.#declarations.some((d) => d.name === name))
           throw new Error('Unexpected Gemini tool call.');
-        tool = { id: call.id || randomUUID(), name, arguments: JSON.stringify(call.args ?? {}) };
+        // Normalize only the internal proposal; preserve the original signed Gemini parts.
+        const args = { ...call.args };
+        if (name === 'prepare_confirmation' && args.appointmentType === UNUSED_TYPE) {
+          args.appointmentType = '';
+        }
+        tool = { id: call.id || randomUUID(), name, arguments: JSON.stringify(args) };
         if (name === 'check_slots' || name === 'find_my_appointments') progress?.(name);
       }
     }
