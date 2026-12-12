@@ -11,6 +11,8 @@ flowchart LR
   Relay <-->|setup, prompt, interrupt, text| Handler[Relay handler]
   Handler --> Orchestrator[Turn orchestrator]
   Orchestrator <--> Provider[LLM provider interface<br/>mock, Gemini or OpenAI]
+  Orchestrator -->|Status or confirmed withdrawal| Return[Caller-bound self-service]
+  Return --> SQLite
   Orchestrator --> Registry[Strict tool registry]
   Registry --> Domain[SchedulingService]
   Msg -->|signed POST /sms/inbound| SmsHook[SMS webhook]
@@ -32,6 +34,12 @@ The product is intentionally split into a conversational boundary and a determin
 4. The first turn does not write. A later explicit affirmative turn is required. The server issues a short-lived, single-use challenge bound to caller, action, and exact target, then calls the scheduling service.
 5. Booking/rescheduling/cancellation and the associated waitlist handoff run through SQLite immediate transactions and database constraints. A released future slot is held for at most one active offer. Candidate selection is FIFO among opted-in entries whose appointment type and time window match.
 6. Waitlist offers and their outbox messages are inserted in the release transaction. Confirmation messages are enqueued separately after the change. The dispatcher claims rows with a lease, tracks attempts, masks phone numbers in logs, and does not reverse a committed appointment if a send fails.
+
+## Return calls and time constraints
+
+English schedule checks use the server-associated number, not a caller-supplied ID or model history. They read the next booked start and active request/hold status, never the claim code. A status check clears an unfinished proposal. A single request can be withdrawn after a fresh read-back. The server binds it to the current request and offer IDs in the session, rechecks both inside an immediate transaction, and releases a held time to another eligible caller. Multiple requests require staff help. Withdrawal stops that request, not all messaging. In-flight messages may still arrive; their old codes no longer work.
+
+Slot search requires the entire scheduled visit inside the tool window. Booking and rescheduling check for caller overlaps during proposal and again under the write lock. The old visit being moved is excluded, and appointments that touch at a boundary are allowed. Time extraction from unrestricted speech still needs live testing.
 
 ## SMS claim sequence
 

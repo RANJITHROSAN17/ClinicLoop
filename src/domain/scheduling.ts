@@ -215,7 +215,7 @@ export class SchedulingService {
              starts_at_utc AS startsAtUtc, ends_at_utc AS endsAtUtc, status
       FROM slots
       WHERE appointment_type = ? AND status = 'available'
-        AND starts_at_utc > ? AND starts_at_utc >= ? AND starts_at_utc < ?
+        AND starts_at_utc > ? AND starts_at_utc >= ? AND ends_at_utc <= ?
       ORDER BY starts_at_utc ASC
       LIMIT ?
     `).all(appointmentType, now.toISOString(), startUtc, endUtc, limit) as Array<{
@@ -223,6 +223,16 @@ export class SchedulingService {
       endsAtUtc: string; status: 'available';
     }>;
     return { slots, timezone: CLINIC_TIMEZONE };
+  }
+
+  // Check both before read-back and under the write lock. Adjacent visits are allowed.
+  assertNoOverlap(phone: string, slot: { starts_at_utc: string; ends_at_utc: string }, exceptId = '') {
+    const overlap = this.database.prepare(`
+      SELECT 1 FROM appointments a JOIN slots s ON s.id=a.slot_id
+      WHERE a.patient_phone_e164=? AND a.status='booked' AND a.id<>?
+        AND s.starts_at_utc < ? AND s.ends_at_utc > ? LIMIT 1
+    `).get(phone, exceptId, slot.ends_at_utc, slot.starts_at_utc);
+    if (overlap) throw new ClinicLoopError('SLOT_UNAVAILABLE', 'That overlaps another appointment. Please choose a different time.');
   }
 
   bookAppointment(input: BookingInput, trustedCallerPhone: unknown): AppointmentResult {
@@ -260,6 +270,7 @@ export class SchedulingService {
           throw new ClinicLoopError('SLOT_UNAVAILABLE', 'That appointment slot is no longer available.');
         }
         futureSlotStart(slotNow.starts_at_utc, now);
+        this.assertNoOverlap(callerPhone, slotNow);
         const slotUpdate = this.database.prepare("UPDATE slots SET status = 'booked' WHERE id = ? AND status = 'available'").run(slotId);
         if (slotUpdate.changes !== 1) throw new ClinicLoopError('SLOT_UNAVAILABLE', 'That appointment slot is no longer available.');
         this.database.prepare(`
@@ -317,6 +328,7 @@ export class SchedulingService {
       }
       if (!targetSlot || targetSlot.status !== 'available') throw new ClinicLoopError('SLOT_UNAVAILABLE', 'New appointment slot is no longer available.');
       futureSlotStart(targetSlot.starts_at_utc, now, 'New appointment slot');
+      this.assertNoOverlap(callerPhone, targetSlot, appointmentId);
 
       this.database.prepare("UPDATE slots SET status = 'available' WHERE id = ? AND status = 'booked'").run(current.slot_id);
       const targetUpdate = this.database.prepare("UPDATE slots SET status = 'booked' WHERE id = ? AND status = 'available'").run(newSlotId);

@@ -63,7 +63,16 @@ for (const id of chain ? ['A', 'B', 'C'] : ['A', 'B']) {
           'Join waitlist':
             'Waitlist for a general consultation for the next seven days. I consent to SMS offers.',
         };
-  for (const [label, text] of Object.entries({ ...presets, Yes: 'Yes', No: 'No', Repeat: 'Repeat' })) {
+  const actions = chain && id !== 'A' ? {} : presets;
+  const waiting = id === 'A' ? {} : { 'Leave waitlist': 'Leave the waitlist.' };
+  for (const [label, text] of Object.entries({
+    ...actions,
+    'Check schedule': 'Check my schedule.',
+    ...waiting,
+    Yes: 'Yes',
+    No: 'No',
+    Repeat: 'Repeat',
+  })) {
     const b = document.createElement('button');
     b.textContent = label;
     b.onclick = () => send(text);
@@ -95,15 +104,6 @@ for (const id of chain ? ['A', 'B', 'C'] : ['A', 'B']) {
       C: 'No appointment yet. Second on the waitlist. Both mornings work.',
     };
     log(id, 'in', intro[id]);
-    if (id !== 'A') {
-      find('.choices').hidden = true;
-      find('.tools').hidden = true;
-      input.placeholder = 'Reply to an SMS offer';
-      find('form').onsubmit = (e) => {
-        e.preventDefault();
-        send(input.value.trim(), 'sms');
-      };
-    }
   } else
     log(
       id,
@@ -184,14 +184,16 @@ socket.onmessage = (event) => {
     ];
   } else if (s.recovered) {
     guide = [
-      s.moved ? 'B moved earlier. C received a new booking.' : 'Opening recovered',
+      s.moved && s.slots.some((slot) => slot.ending === '008')
+        ? 'B moved earlier. C received a new booking.'
+        : 'Opening recovered',
       'Try repeating the reply. A second claim cannot create another booking.',
     ];
   } else if (chain) {
     guide = s.slots.some((slot) => slot.ending === '006')
       ? [
           'Cancel on Phone A',
-          'B and C have already opted in. Cancel A’s appointment and confirm the exact time. B keeps the later booking until accepting a move.',
+          'Check B’s schedule, then cancel on A and confirm the time. Only MOVE replaces B’s booking.',
         ]
       : ['No active hold', 'Check the front desk for remaining openings. Start over to try another outcome.'];
   } else if (!s.slots.some((slot) => slot.ending === '006')) {

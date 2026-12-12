@@ -113,6 +113,14 @@ export function requestedWindow(text: string, now: Date) {
     span = 1;
   } else if (text.includes('today')) span = 1;
   const at = (day: number, time: string) => clinicLocalTimeToUtc(dateAtOffset(day, now), time);
+  const deadline = /\b(?:leave|finish|be done|be out) by (1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\b/.exec(text);
+  if (deadline && span === 1) {
+    const hour = Number(deadline[1]) % 12 + (deadline[3] === 'p' ? 12 : 0);
+    return {
+      windowStart: at(offset, text.includes('afternoon') ? '12:00' : '00:00'),
+      windowEnd: at(offset, `${String(hour).padStart(2, '0')}:${deadline[2] ?? '00'}`),
+    };
+  }
   return {
     windowStart: at(offset, text.includes('afternoon') ? '12:00' : '00:00'),
     windowEnd: span === 1 && text.includes('morning') ? at(offset, '12:00') : at(offset + span, '00:00'),

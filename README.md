@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/d60875e5134e14acfa3019284d11db51b707ad32.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
-</p>
-
-<p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-087a70?style=flat-square"></a>
   <a href=".github/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/RANJITHROSAN17/ClinicLoop/actions/workflows/ci.yml/badge.svg"></a>
   <a href="package.json"><img alt="Node.js 22" src="https://img.shields.io/badge/Node.js-22-22585c?style=flat-square"></a>
   <a href="tsconfig.json"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/d60875e5134e14acfa3019284d11db51b707ad32.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
 </p>
 
 [![ClinicLoop — Turn a cancellation into someone else’s appointment. The demo dashboard shows the 9:30 AM opening held for a waitlisted caller.](docs/assets/clinicloop.png)](#try-the-demo)
@@ -25,7 +25,9 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-## When a cancellation frees two people from waiting
+**Track 1 · Twilio Voice AI Hackathon** — [Submission kit](docs/submission.md) · [Judge field guide](docs/assets/field-guide.pdf) · [50-second simulated walkthrough](docs/assets/rehearsal.mp4) · [Devpost copy](docs/devpost.md)
+
+## One cancellation, two patients helped
 
 A 9:30 appointment opens up. The receptionist could call down a list, leave messages and wait for someone to call back. ClinicLoop connects the cancellation and the replacement booking in one workflow.
 
@@ -38,6 +40,14 @@ A 9:30 appointment opens up. The receptionist could call down a list, leave mess
 **What if the first person already has a later appointment?** ClinicLoop offers a move, not a second booking. Their later visit stays booked unless they reply `MOVE <code>`. The clinic can then offer the freed time to the next eligible caller. `PASS <code>` skips just this opening without losing a place on the waitlist. An unanswered offer expires and the slot rolls forward or reopens.
 
 In the three-caller rehearsal, B gets a visit **24 hours earlier** and C claims B’s old time. That is **one new booking and one earlier visit**, not two recovered appointments. These are fictional scheduling outcomes, not attendance, cost savings or clinical results.
+
+### Everyday calls to try
+
+- **“Did my booking go through?”** Check the next visit and waitlist status associated with the calling number. A temporary hold is not a booking.
+- **“Take me off the waiting list and keep my appointment.”** Confirm the withdrawal separately. Any current offer rolls forward; booked visits stay intact. `PASS` skips one opening instead.
+- **“I have to leave by 9:45 am.”** Search checks the entire scheduled visit against the requested window. A 9:30–10 visit does not fit. This cannot guarantee on-time care.
+
+These are English examples for the Node agent. Use fictional details only. Caller ID is not patient authentication. See the [daily scenario test plan](docs/submission.md#everyday-scenario-review).
 
 ## Try the demo
 

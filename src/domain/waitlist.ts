@@ -347,17 +347,12 @@ export function passWaitlistOffer(database: Database.Database, input: AcceptWait
   return database
     .transaction(() => {
       const offer = verifiedOffer(database, input, now);
-      database
-        .prepare("UPDATE waitlist_offers SET status='declined', responded_at_utc=? WHERE id=?")
-        .run(now.toISOString(), offer.id);
-      database.prepare("UPDATE waitlist SET status='waiting' WHERE id=?").run(offer.waitlist_id);
-      database
-        .prepare(
-          "UPDATE sms_outbox SET status='failed' WHERE idempotency_key=? AND status='queued' AND provider_message_sid IS NULL",
-        )
-        .run(`waitlist-offer:${offer.id}`);
-      database.prepare("UPDATE slots SET status='available' WHERE id=?").run(offer.slot_id);
-      return createNextWaitlistOffer(database, { ...offer, id: offer.slot_id }, now);
+      return releaseOffer(
+        database,
+        { offerId: offer.id, slotId: offer.slot_id, waitlistId: offer.waitlist_id },
+        'waiting',
+        now,
+      );
     })
     .immediate();
 }
@@ -422,4 +417,78 @@ export function acceptWaitlistOffer(
     };
   });
   return tx.immediate();
+}
+
+function releaseOffer(
+  database: Database.Database,
+  offer: { offerId: string; slotId: string; waitlistId: string },
+  status: 'waiting' | 'withdrawn',
+  now: Date,
+) {
+  database
+    .prepare("UPDATE waitlist_offers SET status='declined', responded_at_utc=? WHERE id=?")
+    .run(now.toISOString(), offer.offerId);
+  database.prepare('UPDATE waitlist SET status=? WHERE id=?').run(status, offer.waitlistId);
+  database
+    .prepare(
+      "UPDATE sms_outbox SET status='failed' WHERE idempotency_key=? AND status='queued' AND provider_message_sid IS NULL",
+    )
+    .run(`waitlist-offer:${offer.offerId}`);
+  const slot = database
+    .prepare(
+      "UPDATE slots SET status='available' WHERE id=? AND status='held' RETURNING id,appointment_type,starts_at_utc,ends_at_utc",
+    )
+    .get(offer.slotId) as SlotForOffer | undefined;
+  if (!slot) throw new ClinicLoopError('SLOT_UNAVAILABLE', 'The hold has changed.');
+  return createNextWaitlistOffer(database, slot, now);
+}
+
+// The read-back binds the caller to the request and the specific hold they heard about.
+export function currentRequests(db: Database.Database, phone: string, now: Date) {
+  return db
+    .prepare(
+      `SELECT w.id AS waitlistId,w.appointment_type AS type,o.id AS offerId,o.slot_id AS slotId,o.expires_at_utc AS expires
+ FROM waitlist w LEFT JOIN waitlist_offers o ON o.waitlist_id=w.id AND o.status IN ('queued','sent')
+ WHERE w.patient_phone_e164=? AND w.status IN ('waiting','offered') AND w.window_end_utc>? ORDER BY o.expires_at_utc DESC,w.id LIMIT 2`,
+    )
+    .all(phone, now.toISOString()) as {
+    waitlistId: string;
+    type: string;
+    offerId: string | null;
+    slotId: string | null;
+    expires: string | null;
+  }[];
+}
+
+export function withdrawRequest(
+  db: Database.Database,
+  phone: string,
+  expected: { waitlistId: string; offerId: string | null },
+  now: Date,
+) {
+  return db
+    .transaction(() => {
+      const requests = currentRequests(db, phone, now);
+      const request = requests[0];
+      if (
+        requests.length !== 1 ||
+        !request ||
+        request.waitlistId !== expected.waitlistId ||
+        request.offerId !== expected.offerId ||
+        (request.expires && Date.parse(request.expires) <= now.getTime())
+      )
+        return false;
+      if (request.offerId && request.slotId) {
+        releaseOffer(
+          db,
+          { waitlistId: request.waitlistId, offerId: request.offerId, slotId: request.slotId },
+          'withdrawn',
+          now,
+        );
+      } else {
+        db.prepare("UPDATE waitlist SET status='withdrawn' WHERE id=?").run(request.waitlistId);
+      }
+      return true;
+    })
+    .immediate();
 }

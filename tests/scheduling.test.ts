@@ -178,3 +178,49 @@ describe('scheduling engine', () => {
     }
   });
 });
+
+it('only returns visits scheduled to finish by the caller’s deadline', () => {
+  const { database, service } = fixture();
+  try {
+    insertSlot(database, 'first', '2026-12-11T04:00:00.000Z');
+    const openings = (windowEnd: string) =>
+      service.checkSlots({
+        appointmentType: 'general_consultation',
+        windowStart: '2026-12-11T04:00:00Z',
+        windowEnd,
+      }).slots;
+    expect(openings('2026-12-11T04:29:59Z')).toHaveLength(0);
+    expect(openings('2026-12-11T04:30:00Z')).toHaveLength(1);
+  } finally {
+    database.close();
+  }
+});
+
+it('checks caller conflicts under the write lock on booking and rescheduling, but permits adjacent visits', () => {
+  const { database, service } = fixture();
+  try {
+    insertSlot(database, 'existing', '2026-12-11T04:00:00.000Z', 'booked', 'follow_up');
+    insertSlot(database, 'later', '2026-12-12T04:00:00.000Z', 'booked');
+    insertSlot(database, 'overlap', '2026-12-11T04:15:00.000Z');
+    insertSlot(database, 'adjacent', '2026-12-11T04:30:00.000Z');
+    const book = (slotId: string) => {
+      const target = { slotId, appointmentType: 'general_consultation' };
+      return { ...target, confirmed: true, confirmationId: confirmation(service, CALLER_A, 'book', target) };
+    };
+    const target = { appointmentId: 'visit', newSlotId: 'overlap' };
+    const reschedule = {
+      ...target,
+      confirmed: true,
+      confirmationId: confirmation(service, CALLER_A, 'reschedule', target),
+    };
+    const attempt = book('overlap');
+    insertBookedAppointment(database, 'later', 'visit');
+    insertBookedAppointment(database, 'existing', 'other');
+    expectCode(() => service.bookAppointment(attempt, CALLER_A), 'SLOT_UNAVAILABLE');
+    expectCode(() => service.rescheduleAppointment(reschedule, CALLER_A), 'SLOT_UNAVAILABLE');
+    expect(database.prepare("SELECT slot_id FROM appointments WHERE id='visit'").pluck().get()).toBe('later');
+    expect(service.bookAppointment(book('adjacent'), CALLER_A).status).toBe('booked');
+  } finally {
+    database.close();
+  }
+});

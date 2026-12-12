@@ -1,13 +1,15 @@
 # ClinicLoop — turn a cancellation into someone else’s appointment
 
 **Track:** The Voice AI Agent<br>
-**Short pitch:** A caller cancels by phone. ClinicLoop holds the opening for a consenting waitlisted caller, who can book it with one text. No receptionist has to work down the list.
+**Short pitch:** A shift changes. One caller cancels, a second moves a visit earlier, and a third can take the freed time. ClinicLoop connects them by phone and text.
 
 ## What it does
 
 A small clinic's front desk has two jobs when someone cancels: update the schedule and find another patient who can actually use that time. ClinicLoop handles both. Callers can ask about openings, book, move or cancel an appointment. The assistant reads back the exact action and local time. An interruption invalidates the proposal. Nothing is booked until the caller confirms.
 
 When a slot opens, the oldest eligible opt-in entry gets a temporary hold and a one-time SMS offer. If that person already has a later visit, they can move it forward without booking twice. Their old time can then go to someone else. A person who cannot make it can pass immediately instead of blocking the queue. Only a reply from the selected number with the correct code can claim it. If time runs out, another eligible caller gets a chance. The dashboard reports earlier visits separately from newly booked openings.
+
+A return call answers a practical question: “Am I still booked?” ClinicLoop reads the current schedule rather than relying on the last conversation. A caller can leave the waitlist without cancelling an existing appointment. For people fitting a visit around work or school pickup, the search checks that the whole scheduled visit fits the time window.
 
 ## How we built it
 

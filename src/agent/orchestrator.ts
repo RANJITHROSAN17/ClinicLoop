@@ -1,3 +1,4 @@
+import { currentRequests, withdrawRequest } from '../domain/waitlist.js';
 import { tamilTime, tamilReadback, tamilFallback } from './tamil.js';
 import { createHash } from 'node:crypto';
 import {
@@ -61,6 +62,15 @@ const clinicReadbackFormatter = new Intl.DateTimeFormat('en-IN', {
 
 function localDateTime(timestamp: string): string {
   return clinicReadbackFormatter.format(new Date(timestamp));
+}
+
+function scheduledEnd(timestamp: string): string {
+  return new Date(timestamp).toLocaleTimeString('en-IN', {
+    timeZone: CLINIC_TIMEZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: 'h12',
+  });
 }
 
 function normalizeSpeech(text: string): string {
@@ -197,6 +207,14 @@ export class AgentOrchestrator {
       return response;
     }
 
+    const spoken = normalizeSpeech(text);
+    const selfService = this.#selfService(session, spoken);
+    if (selfService) {
+      session.append({ role: 'user', content: text });
+      session.append({ role: 'assistant', content: selfService });
+      return selfService;
+    }
+
     const pending = session.pendingConfirmation;
     if (
       pending &&
@@ -216,6 +234,13 @@ export class AgentOrchestrator {
     ) {
       return 'I stopped the previous request. Please repeat the change so I can read it back first.';
     }
+    if (
+      !pending &&
+      yes &&
+      last?.role === 'assistant' &&
+      /^(Your next appointment is|There is no upcoming appointment|To stop waiting)/.test(last.content ?? '')
+    )
+      return 'There is no change to confirm. What would you like to do?';
     if (pending) {
       if (this.#clock().getTime() >= pending.expiresAtMs) {
         session.pendingConfirmation = null;
@@ -246,6 +271,59 @@ export class AgentOrchestrator {
 
     session.append({ role: 'user', content: text });
     return this.#completeWithTools(session, AbortSignal.any([signal, AbortSignal.timeout(12_000)]), progress);
+  }
+
+  // Fast, read-only return calls and a narrow withdrawal command. No model-supplied IDs.
+  #selfService(session: CallSession, spoken: string): string | undefined {
+    if (session.tamil) return;
+    const status =
+      /^(?:(?:please|can you|could you) )?(?:check my (?:schedule|appointment|booking|waitlist status)|when is my (?:next )?appointment|what time is my (?:next )?appointment|do i have an appointment|did my booking go through|am i (?:still )?(?:booked|on the (?:waitlist|waiting list))|whats my appointment time)(?: please)?$/.test(
+        spoken,
+      );
+    const list = /\b(?:wait ?list|waiting list|cancellation list)\b/.test(spoken);
+    const leave = list && /\b(?:leave|withdraw|remove|take me off|cancel|stop)\b/.test(spoken);
+    if (!status && !leave) return;
+    session.pendingConfirmation = null;
+    const now = this.#clock();
+    const requests = currentRequests(this.#scheduling.database, session.fromPhone, now);
+    const request = requests[0];
+    if (leave) {
+      if (
+        !/^(?:(?:please|can you|could you|i want to) )?(?:leave|withdraw from|remove me from|take me off|cancel) (?:the |my |your )?(?:wait ?list|waiting list|cancellation list)(?: request)?(?: please| (?:and )?keep my appointment)?$/.test(
+          spoken,
+        )
+      )
+        return 'To stop waiting without cancelling a visit, say leave the waitlist. I have made no change.';
+      if (!request)
+        return 'There is no active waitlist request for this number. No appointments were changed.';
+      if (requests.length > 1)
+        return 'You have several waitlist requests. Please contact clinic staff to choose one. Nothing has changed.';
+      if (request.expires && Date.parse(request.expires) <= now.getTime())
+        return 'That offer has expired. Please check your schedule again.';
+      const readback = `Please confirm: leave the ${request.type.replaceAll('_', ' ')} waitlist${request.offerId ? ' and release the current offer' : ''}. Any booked visit stays in place. Say yes to leave, or no to keep waiting.`;
+      session.pendingConfirmation = {
+        action: 'withdraw',
+        waitlistId: request.waitlistId,
+        offerId: request.offerId,
+        readback,
+        expiresAtMs: now.getTime() + PENDING_CONFIRMATION_TTL_MS,
+      };
+      return readback;
+    }
+    const visit = cachedStatement(
+      this.#scheduling.database,
+      `SELECT s.starts_at_utc AS start FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.patient_phone_e164=? AND a.status='booked' AND s.starts_at_utc>? ORDER BY s.starts_at_utc LIMIT 1`,
+    ).get(session.fromPhone, now.toISOString()) as { start: string } | undefined;
+    const booked = visit
+      ? `Your next appointment is ${localDateTime(visit.start)} ${spokenZone}.`
+      : 'There is no upcoming appointment for this number.';
+    const offer = requests.find((r) => r.expires && Date.parse(r.expires) > now.getTime());
+    const waiting = offer
+      ? `You have a temporary offer, not a booking. Check your text before ${localDateTime(offer.expires!)} ${spokenZone}.`
+      : requests.some((r) => !r.offerId)
+        ? 'You are on the waitlist.'
+        : 'There is no active waitlist request.';
+    return `${booked} ${waiting}`;
   }
 
   async #completeWithTools(
@@ -396,10 +474,11 @@ export class AgentOrchestrator {
       }
       if (Date.parse(slot.starts_at_utc) <= now.getTime())
         throw new ClinicLoopError('TIME_NOT_FUTURE', 'That appointment time is in the past.');
+      this.#scheduling.assertNoOverlap(session.fromPhone, slot);
       const target = { slotId: slot.id, appointmentType };
       const readback = session.tamil
         ? tamilReadback('book', appointmentType, slot.starts_at_utc)
-        : `Please confirm: book a ${appointmentType.replaceAll('_', ' ')} on ${localDateTime(slot.starts_at_utc)} ${spokenZone}. Say yes to book it, or no to make no change.`;
+        : `Please confirm: book a ${appointmentType.replaceAll('_', ' ')} on ${localDateTime(slot.starts_at_utc)} ${spokenZone}, scheduled to end at ${scheduledEnd(slot.ends_at_utc)}. Say yes to book it, or no to make no change.`;
       return { action: 'book', slotId: slot.id, appointmentType, target, readback, expiresAtMs };
     }
 
@@ -454,10 +533,11 @@ export class AgentOrchestrator {
       }
       if (Date.parse(newSlot.starts_at_utc) <= now.getTime())
         throw new ClinicLoopError('TIME_NOT_FUTURE', 'The replacement appointment time is in the past.');
+      this.#scheduling.assertNoOverlap(session.fromPhone, newSlot, appointment.appointment_id);
       const target = { appointmentId: appointment.appointment_id, newSlotId: newSlot.id };
       const readback = session.tamil
         ? tamilReadback('reschedule', appointmentType, appointment.starts_at_utc, newSlot.starts_at_utc)
-        : `Please confirm: move your ${appointmentType.replaceAll('_', ' ')} from ${localDateTime(appointment.starts_at_utc)} to ${localDateTime(newSlot.starts_at_utc)} ${spokenZone}. Say yes to reschedule, or no to make no change.`;
+        : `Please confirm: move your ${appointmentType.replaceAll('_', ' ')} from ${localDateTime(appointment.starts_at_utc)} to ${localDateTime(newSlot.starts_at_utc)} ${spokenZone}, scheduled to end at ${scheduledEnd(newSlot.ends_at_utc)}. Say yes to reschedule, or no to make no change.`;
       return {
         action: 'reschedule',
         originalSlotId: appointment.id,
@@ -513,6 +593,11 @@ export class AgentOrchestrator {
 
   async #commitConfirmedAction(session: CallSession, pending: PendingAction): Promise<string> {
     const now = this.#clock();
+    if (pending.action === 'withdraw') {
+      return withdrawRequest(this.#scheduling.database, session.fromPhone, pending, now)
+        ? 'You have left the waitlist. Your booked appointments are unchanged.'
+        : 'The waitlist changed during the call. I made no change. Please check your schedule again.';
+    }
     if (pending.action === 'cancel' || pending.action === 'reschedule') {
       const original = cachedStatement(
         this.#scheduling.database,
@@ -619,9 +704,6 @@ export class AgentOrchestrator {
       const confirmationFailed =
         (pending.action !== 'join_waitlist' && !confirmationOutboxId) ||
         Boolean(confirmationOutboxId && dispatchSummary?.failedIds.includes(confirmationOutboxId));
-      const offerFailed = Boolean(
-        releasedOffer?.outboxId && dispatchSummary?.failedIds.includes(releasedOffer.outboxId),
-      );
       const mockNote =
         this.#outboxDispatcher?.mode === 'mock'
           ? ' In local mock SMS mode, messages are recorded but not delivered.'
@@ -629,10 +711,6 @@ export class AgentOrchestrator {
       const smsFailureNote = confirmationFailed
         ? ' Your change is saved, but its confirmation text could not be sent.'
         : '';
-      const offerFailureNote = offerFailed
-        ? ' The slot remains held, but the waitlist offer text could not be sent.'
-        : '';
-
       if (session.tamil) {
         const note = confirmationFailed
           ? ' குறுஞ்செய்தியை அனுப்ப முடியவில்லை.'
@@ -653,16 +731,10 @@ export class AgentOrchestrator {
       }
       if (pending.action === 'reschedule') {
         const moved = data as { startsAtUtc: string; appointmentType: string };
-        const waitlistSuffix = releasedOffer
-          ? ' The released time is held for the next eligible waitlist caller.'
-          : '';
-        return `Done. Your ${moved.appointmentType.replaceAll('_', ' ')} has been moved to ${localDateTime(moved.startsAtUtc)} ${spokenZone}.${waitlistSuffix}${smsFailureNote}${offerFailureNote}${mockNote}`;
+        return `Done. Your ${moved.appointmentType.replaceAll('_', ' ')} has been moved to ${localDateTime(moved.startsAtUtc)} ${spokenZone}.${smsFailureNote}${mockNote}`;
       }
       if (pending.action === 'cancel') {
-        const base = releasedOffer
-          ? 'Your appointment is cancelled. The released slot is held for the next eligible waitlist caller.'
-          : 'Your appointment is cancelled. There was no eligible consenting waitlist caller for that slot.';
-        return `${base}${smsFailureNote}${offerFailureNote}${mockNote}`;
+        return `Your appointment is cancelled. Thanks for letting us know.${smsFailureNote}${mockNote}`;
       }
       const joined = data as { status: string };
       return `You are ${joined.status === 'waiting' ? 'on' : 'still on'} the SMS waitlist for that time window. A text offer will tell you how to book, move an existing visit earlier, or pass. Joining alone never moves your booking.${mockNote}`;
