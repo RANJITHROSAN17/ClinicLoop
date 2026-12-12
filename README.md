@@ -1,179 +1,102 @@
-# ClinicLoop
+<p align="center">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-087a70?style=flat-square"></a>
+  <a href=".github/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/RANJITHROSAN17/ClinicLoop/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="package.json"><img alt="Node.js 22" src="https://img.shields.io/badge/Node.js-22-22585c?style=flat-square"></a>
+  <a href="tsconfig.json"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white"></a>
+</p>
 
-[MIT license](LICENSE) · Twilio Voice AI Hackathon · Track 1
+[![ClinicLoop — Turn a cancellation into someone else’s appointment. The demo dashboard shows the 9:30 AM opening held for a waitlisted caller.](docs/assets/clinicloop.png)](#try-the-demo)
 
-**Try the fictional walkthrough:** `npm ci` then `npm run preview`. Open the preview on port 3100. Choose **Simulate call → Confirm cancellation → Simulate SMS reply**. The first appointment changes from booked to held to booked by another caller. Choose **Try your own request** to type a different turn, interrupt or reject the proposal. Each practice WebSocket gets its own in-memory schedule. This is a simulation, **not** a live phone call or a judge dial-in endpoint. It never opens your configured database, sends a message or uses a model key. Optional browser speech may be processed by your browser vendor.
+<p align="center">
+  <strong>Open-source voice scheduling and SMS waitlist recovery for small clinics.</strong><br>
+  Patients call to book, move or cancel. The next eligible person can claim an opening by text. No app required.
+</p>
 
-[Launch guide and acceptance tests](docs/launch.md) · [Devpost draft](docs/devpost.md) · [Demo script](docs/demo-script.md)
+<p align="center">
+  <a href="#try-the-demo"><strong>Try the demo</strong></a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">Architecture</a> &nbsp;·&nbsp;
+  <a href="docs/launch.md">Deploy</a> &nbsp;·&nbsp;
+  <a href="LICENSE">MIT license</a>
+</p>
 
-`npm run verify` runs type checking, production compilation, tests and the production dependency audit. `npm run preflight` checks the configured release environment and schedule without placing a call.
+## One cancellation, two patients
 
-**ClinicLoop is a phone-first administrative assistant for small clinics.** Patients can check availability, book, reschedule, or cancel appointments by phone; an eligible, consenting waitlisted patient can claim a newly released slot by SMS. Every change is checked and confirmed before it is committed.
+A 9:30 appointment opens up. The receptionist could call down a list, leave messages and wait for someone to call back. ClinicLoop connects the cancellation and the replacement booking in one workflow.
 
-Small clinics often handle scheduling between other front-desk tasks. ClinicLoop demonstrates a lower-friction phone workflow while keeping the schedule deterministic, auditable, and under clinic control. It does **not** provide medical advice or collect symptoms.
+| What happens | What the front desk sees |
+| :--- | :--- |
+| **1 · Cancel by voice.** The caller hears the exact appointment and confirms on a separate turn. | The original booking stays in place until confirmation. |
+| **2 · Offer by text.** The oldest eligible waitlist request with SMS consent gets the first offer. | The opening is **held** for up to 15 minutes, not offered to everyone at once. |
+| **3 · Claim by reply.** The recipient sends `YES <code>` from the number that received the offer. | The slot is **booked** by the new caller. **Slots recovered** increases by one. |
 
-> **Demo safety:** English is the guaranteed language. SMS defaults to `mock` and makes no network calls. Use fictional/test data locally; enable real Twilio traffic only intentionally.
+If the offer expires, ClinicLoop tries the next eligible request or reopens the slot. **A recovery counts only when someone accepts**, not when a message is sent. It measures a replacement booking, not attendance or revenue.
 
-## What a judge can see
+## Try the demo
 
-1. A caller requests a schedule change; ClinicLoop reads back the exact action, type, and clinic-local time.
-2. Nothing changes until the caller confirms on a later turn. Interruptions cancel stale assistant work.
-3. A cancellation may hold the released slot and queue a one-time SMS offer for the oldest eligible waitlist caller.
-4. A signed reply `YES <code>` atomically claims the held slot. A wrong sender, invalid/expired code, replay, or concurrent loser cannot book it.
-5. If SMS delivery fails, the appointment transaction remains committed and the outbox records the failure for follow-up.
+From a checkout of this repository, use **Node.js 22** and npm. No `.env`, phone number, API key or paid account is required.
 
-## Architecture
+```sh
+npm ci
+npm run preview
+```
+
+Open **[localhost:3100](http://localhost:3100)** and select **Simulate call → Confirm cancellation → Simulate SMS reply**. Watch the first appointment go from **Booked → Held → Booked** with a different masked caller number.
+
+To test a correction, choose **Try your own request** and type `Book a follow-up tomorrow`, then `Repeat`, then `No`. Check that the schedule hasn't changed.
+
+> **Demo scope:** The preview runs the scheduling logic against a separate in-memory database per session. Voice and SMS are simulated. It never opens your configured schedule or contacts Twilio or an AI provider. Optional browser speech features may use your browser vendor’s services. Use fictional details only.
+
+## How it works
+
+**The model proposes a change. The server decides whether it can be made.** Gemini or OpenAI can request availability, look up the caller’s appointments or prepare a confirmation. Neither has a tool that directly writes a booking.
 
 ```mermaid
-flowchart LR
-  Caller[Patient phone] <-->|Voice / ConversationRelay| Twilio[Twilio Voice + Relay]
-  Caller <-->|SMS YES code| TwilioSMS[Twilio Messaging]
-  Twilio -->|POST /voice| App[Express app]
-  Twilio <-->|WSS /relay| Agent[Relay handler + safe orchestrator]
-  App -->|signature-validated SMS webhook| Hook[POST /sms/inbound]
-  Agent --> Tools[Strict tool registry]
-  Tools --> Domain[Scheduling + waitlist domain]
-  Hook --> Domain
-  Domain -->|SQLite transaction| DB[(SQLite schedule + offers + outbox)]
-  DB --> Outbox[Idempotent outbox dispatcher]
-  Outbox --> Mock[Mock SMS: no network]
-  Outbox -->|SMS_MODE=twilio only| TwilioSMS
-  Agent --> Model[Provider interface: mock, Gemini or OpenAI]
+flowchart TD
+    A[Caller] <-->|Voice| B[Twilio ConversationRelay]
+    B <-->|Signed WebSocket| C[Conversation orchestrator]
+    C <-->|Read tools and proposals| D[Gemini or OpenAI]
+    C -->|Confirmed action| E[Scheduling and waitlist rules]
+    E <-->|Transaction| F[(SQLite schedule and SMS outbox)]
+    F -->|Queued offer| G[SMS dispatcher]
+    G --> H[Twilio Messaging]
+    H <-->|Offer and reply| I[Waitlisted caller]
+    H -->|Signed inbound SMS| E
 ```
 
-- **Voice:** Express validates Twilio signatures; ConversationRelay transports turns over WebSocket. The orchestrator gates database writes behind a separate explicit confirmation turn.
-- **Scheduling:** TypeScript domain services validate the action; SQLite transactions and constraints protect slot/appointment/waitlist state.
-- **Messaging:** `sms_outbox` is committed with the domain operation and dispatched afterward. Waitlist claim-code hashes—not a plaintext claim-code column—are stored on offers.
-- **Privacy:** Call logs contain minimal structured event metadata, not voice transcripts or symptom details. See [architecture](docs/architecture.md) and [operations](docs/operations.md).
+### What happens when something goes wrong?
 
-## Prerequisites
+| Failure case | Behavior | Inspect the evidence |
+| :--- | :--- | :--- |
+| The caller interrupts a read-back. | The pending confirmation is cleared. A late “yes” cannot approve it. | [Relay tests](tests/integration/conversation-relay.test.ts) |
+| The model invents a slot ID. | The server checks the proposal against earlier tool results before staging it. | [Voice tests](tests/voice-readiness.test.ts) |
+| A code is forwarded, expired or used twice. | Sender, deadline and offer state are checked before the replacement booking commits. | [Waitlist tests](tests/waitlist.test.ts) |
+| SMS delivery fails after cancellation. | The cancellation stands. The outbox and delivery receipts distinguish acceptance from delivery. | [Messaging tests](tests/integration/operations.test.ts) |
 
-- Node.js 22 and npm
-- For local development: no Twilio account or model key required; mock providers are available.
-- For a live phone demo: a public HTTPS/WSS endpoint, a Twilio Voice- and SMS-capable number, and credentials supplied through environment variables. Production requires an explicit live provider (Gemini or OpenAI). Model quotas and charges are separate.
+Follow a complete [cancellation and handoff test](tests/integration/cancellation-handoff.test.ts), inspect the [scheduling rules](src/domain/scheduling.ts), or read the [architecture notes](docs/architecture.md).
 
-## Test Gemini before setting up a phone number
+## Run and verify
 
-Run `npm ci` with Node 22. If you have no `.env`, copy `.env.example` to `.env` once. Edit it privately: set `AGENT_MODE=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL` (the exact ID of a streaming model supporting function calls from your Google AI Studio project). Keep `SMS_MODE=mock`. Do not paste your key into chat, source files, logs or screenshots. No OpenAI key is needed.
+| Goal | Start here |
+| :--- | :--- |
+| Exercise the WebSocket server and watch the schedule change | [Local development](docs/development.md) · `npm run simulator` |
+| Check types, compile, run the test suite and audit production dependencies | `npm run verify` · [CI workflow](.github/workflows/ci.yml) |
+| Test one synthetic tool request without Twilio | [Model configuration](.env.example) · `npm run check:model` uses model quota |
+| Deploy with Node.js or Docker and connect a Twilio number | [Launch guide](docs/launch.md) · [Compose configuration](compose.yaml) |
+| Verify configuration and database integrity without calling providers | `npm run preflight` in the configured release environment |
+| Rehearse the two-phone demo | [2:45 walkthrough](docs/demo-script.md) · [Live acceptance checks](docs/launch.md#3-record-evidence-before-releasing) |
 
-Run `npm run check:model` to send one synthetic availability query to the configured AI. This uses model quota but does not start Twilio, access the schedule, or send SMS. Expect `gemini returned check_slots` and a timing. An error may indicate a model/permission issue, quota limit or unsupported tool request. The server does not switch to a different provider on errors. For the interactive mock preview use `npm run preview`; the preview never sends prompts to Gemini. Use only fictional details for API testing.
+### Deployment and privacy boundaries
 
-## Local setup, seed, and simulator
+ClinicLoop is a **single-instance demonstration** with a fictional timetable, not a clinical records system. It handles scheduling, not medical advice. Caller ID is not strong identity verification. Do not use real patient data.
 
-From the repository root:
+- **Telephony:** Live calls need an upgraded Twilio account with ConversationRelay, signed HTTPS/WSS endpoints and a configured model. Two-way recovery also needs an SMS-capable number and consenting testers. Local tests do not verify carrier delivery, speech quality or call latency.
+- **Data separation:** SMS defaults to mock. Use a fresh, dedicated SQLite volume for live SMS and seed only empty slots with `npm run seed:demo`. Never promote a rehearsal database.
+- **Staff access:** The optional read-only `/dashboard/` is disabled until a password is set. Serve it over HTTPS. It masks caller numbers and omits SMS bodies and claim codes.
+- **Languages:** English is the default. Tamil and Indian English are opt-in and require verification of both speech recognition and synthesis with the configured providers.
 
-```bash
-npm ci
-cp .env.example .env
-```
+See [operations, privacy and cost controls](docs/operations.md) before enabling provider traffic. Keep credentials in a private environment file or secret manager.
 
-Keep these local-demo values in `.env`:
+---
 
-```dotenv
-NODE_ENV=development
-SKIP_TWILIO_SIGNATURE=true
-AGENT_MODE=mock
-SMS_MODE=mock
-ENABLE_BILINGUAL_TAMIL=false
-```
-
-`DEFAULT_LANGUAGE='en'` is a code-level guaranteed English default; it is not an operator override. Optional Tamil/Indian-English mode remains off unless explicitly opted in and provider support is verified. Local mock SMS never calls Twilio.
-
-Seed fictional future slots and sample bookings (safe to repeat):
-
-```bash
-npm run seed
-```
-
-Start the server in **Terminal 1**:
-
-```bash
-npm run start
-```
-
-Watch the schedule and waitlist in **Terminal 2**:
-
-```bash
-npm run schedule -- --watch
-```
-
-Run the local WebSocket call simulation in **Terminal 3**:
-
-```bash
-npm run simulator -- --url ws://127.0.0.1:3000/relay
-```
-
-The simulator performs a booking and cancellation flow over a local WebSocket. It does not place a phone call. With mock SMS enabled, messages are recorded in memory and no network request or Twilio charge occurs. Use `Ctrl+C` to stop the server and viewer. To change the database, set `DATABASE_PATH` in `.env` before seeding and starting all terminals.
-
-Run checks:
-
-```bash
-npm test
-npx tsc --noEmit
-```
-
-Continuous integration (`.github/workflows/ci.yml`) runs the production build and these checks after `npm ci` on every push and pull request, using the mock defaults — no secrets required.
-
-## Read-only operations dashboard
-
-On the normal application server, set `DASHBOARD_PASSWORD` to a strong random secret (16+ characters) and open `/dashboard/` over HTTPS with Basic username `clinic`. The route is disabled without the secret. This is **not** the preview server: it polls the app database every two seconds and has no simulator buttons. Keep it private. It shows up to 300 upcoming slots and 300 active waitlist entries, the all-time count of accepted offers, the last 40 operational events and the last observed server turn time (not handset latency). No SMS bodies, claim codes or full numbers are exposed. Use the dashboard or the CLI to watch changes.
-
-## Twilio Voice + SMS setup
-
-Use an upgraded Twilio account with ConversationRelay enabled. Keep signature checks on for all public traffic. Deploy one always-on Node.js 22 instance with persistent SQLite storage, HTTPS and WebSocket upgrades. Supply environment settings privately **before** startup:
-
-- `NODE_ENV=production`, `AGENT_MODE=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL`. Alternatively use `AGENT_MODE=openai`, `OPENAI_API_KEY` and `OPENAI_MODEL`.
-- Use `SMS_MODE=mock` for initial voice checks. Use `SMS_MODE=twilio` only with consenting test participants. **Choose a fresh, dedicated `DATABASE_PATH` for each transport.** A file is pinned to its SMS mode. Live startup rejects unmarked legacy files containing contacts or outbox rows. Do not remove the marker or promote a mock database.
-- For a separate live demo, use `npm run seed:demo` (slots only, no contacts) rather than `npm run seed`. `ROLLING_DEMO_SLOTS=true` replenishes the next 30 days on startup and hourly without overwriting bookings. This is a fictional timetable, not a clinic integration.
-- Build with `npm ci && npm run build` and run `npm run start:prod` from the repository root. Ship `dist/`, `dashboard/`, package manifests and production dependencies. The compiled slots-only command is `node dist/db/seed.js --slots-only`.
-
-
-Only use real credentials in a private environment file or secret manager—never commit them.
-
-1. Deploy the app at a stable public HTTPS origin and set `TWILIO_PUBLIC_BASE_URL` to that origin. The matching Relay connection uses WSS.
-2. Configure a Voice- and SMS-capable Twilio number. In the number's **Voice** configuration, set the incoming-call webhook to `POST https://YOUR_HOST/voice`.
-3. In the number's **Messaging** configuration, set the incoming-message webhook to `POST https://YOUR_HOST/sms/inbound`. The outbound transport requests signed delivery callbacks at `POST /sms/status`; expose that route too. Provider acceptance is not proof of delivery.
-4. Set `TWILIO_AUTH_TOKEN`, `TWILIO_ACCOUNT_SID`, and `TWILIO_FROM_NUMBER` in the runtime secret store. Set `SMS_MODE=twilio` to enable outbound SMS, and keep `SKIP_TWILIO_SIGNATURE=false`.
-5. Set `NODE_ENV=production`, use HTTPS/WSS, and verify `/healthz`. The app derives the Relay WSS URL from the configured public base URL and validates signed voice, Relay, and inbound SMS requests.
-6. With two consenting phones, use A to book a demo slot. From B, request an SMS waitlist for the same type and a window covering the entire slot, explicitly opt in and confirm. Have A cancel and confirm. Check that B receives the offer, then reply from B with the exact `YES <code>` and verify the slot changes owner. Also rehearse an unanswered offer. Never use actual patient data.
-
-Local phone simulation does not test Twilio's account-level STT/TTS provisioning. **Keep `DEFAULT_LANGUAGE=en`, Relay at its known-safe English locale, and `ENABLE_BILINGUAL_TAMIL=false` for judging.** Tamil (`ta-IN`) and Indian English (`en-IN`) must not be enabled until the exact ConversationRelay speech-to-text and text-to-speech providers/voices are verified for both locales end to end. See [operations](docs/operations.md).
-
-## Judge test guide
-
-### Zero-charge local review
-
-1. Follow local setup; keep `AGENT_MODE=mock`, `SMS_MODE=mock`, and `ENABLE_BILINGUAL_TAMIL=false`.
-2. Run the schedule viewer and local simulator side by side.
-3. Observe the pending read-back before confirmation, then the committed appointment/cancellation and queued waitlist offer.
-4. Run `npm test` and `npx tsc --noEmit` to review integration coverage and types.
-
-### Live judge call (only after deployment checks)
-
-1. Keep the schedule viewer on the same configured database as the server.
-2. Call the published demo number and request a booking. Interrupt once to demonstrate barge-in; verify no change occurs until the exact read-back is explicitly confirmed.
-3. Cancel a demo appointment. Show the slot become held and the consenting waitlist number receive `YES <code>`.
-4. From that waitlisted test phone, reply with the code. Show the appointment and waitlist status update on the next schedule refresh; show the confirmation text.
-5. Ask for medical advice; ClinicLoop should refuse and direct the caller to clinic staff or an appropriate medical professional.
-
-For test cases around invalid senders, expiry/rollover, replay, concurrency, and provider failures, use the automated integration suite rather than sending unexpected texts to a live demo number.
-
-## Hackathon judging criteria
-
-| Criterion | ClinicLoop evidence |
-|---|---|
-| **Technology** | TypeScript/ESM, Twilio ConversationRelay, signed webhooks, strict tool schemas, Gemini/OpenAI/mock provider boundary, SQLite transactions, and idempotent outbox dispatch. |
-| **Design** | Phone-first natural turns, interrupt handling, concise exact read-back, explicit confirmation gate, live schedule viewer, and actionable SMS handoff. |
-| **Impact** | Gives small-clinic front desks a practical way to handle routine scheduling and cancellations while keeping a human fallback for clinical or uncertain requests. |
-| **Innovation** | Connects a released slot to an opt-in waitlist through a one-time, sender-bound SMS claim, with expiry rollover and concurrency-safe booking. |
-| **Presentation** | A 2:45 live-first demo plan, zero-charge local simulator, visible schedule changes, and clear safety/privacy boundaries; see [demo script](docs/demo-script.md). |
-
-## More
-
-- [Architecture and safety model](docs/architecture.md)
-- [Timed 2:45 demo script](docs/demo-script.md)
-- [Operations, costs, privacy, and submission audit](docs/operations.md)
-
-## License
-
-MIT. See [`LICENSE`](LICENSE).
+Built for the **Twilio Voice AI Hackathon · Track 1** &nbsp;·&nbsp; [MIT licensed](LICENSE) &nbsp;·&nbsp; [Submission notes](docs/devpost.md)
