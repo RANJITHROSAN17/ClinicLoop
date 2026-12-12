@@ -81,3 +81,7 @@ This exercises the orchestration, SQLite scheduling, outbox and sender-bound cla
 3. Create a private `.env` beside `package.json` (not `.env.txt`). Set `AGENT_MODE=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL` to the exact model ID from your project. Choose a streaming model with function calling. Keep `SMS_MODE=mock`. Never commit or share `.env`.
 4. Check your quota and billing settings. `npm run check:model` makes one model request. `npm run judge:gemini` starts the optional Gemini rehearsal. Reopen `http://localhost:3200` and verify **Gemini enabled**. Model requests send text to Google and may incur charges. There are at most 30 requests per server process across all tabs; a single turn can make multiple requests. This is not a billing cap. No fallback model is used.
 5. Follow the two-phone steps above. Gemini may ask follow-up questions. Phones, SMS and browser voice are still simulations; this does not test Twilio. Do not tunnel, proxy or publicly host this laptop-only command. Stop with Ctrl+C.
+
+### Publishing browser changes
+
+After editing Pages CSS, JavaScript or the staff dashboard template, run `npm run pages:version` from the repository root and commit the updated references. This changes the asset URL when its contents change, so returning browsers do not reuse an older layout with new markup. `npm test` checks the references. The published site still needs no build step.

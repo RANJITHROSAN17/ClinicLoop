@@ -2,6 +2,7 @@
 exclude:
   - src
   - tests
+  - scripts
   - node_modules
   - call
   - data
