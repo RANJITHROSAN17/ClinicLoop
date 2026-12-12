@@ -64,7 +64,9 @@ export class GeminiProvider implements AgentProvider {
     this.#client = new GoogleGenAI({
       apiKey,
       vertexai: false,
-      httpOptions: { timeout: 8000, retryOptions: { attempts: 1 } },
+      // SDK timeout also sends X-Server-Timeout. Gemini rejects deadlines below
+      // 10 seconds, so enforce our shorter local limit only via abortSignal.
+      httpOptions: { retryOptions: { attempts: 1 } },
     });
     this.#declarations = tools.flatMap((tool) =>
       tool.type === 'function' ? [declaration(tool.function)] : [],

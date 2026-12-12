@@ -74,6 +74,10 @@ describe('Gemini Developer API (offline SDK fixtures)', () => {
         orchestrator.handleTurn(session, text, session.beginTurn().signal, progress);
       expect(await ask('Book a vaccination')).toContain('Please confirm: book');
       expect(progress).toHaveBeenCalledWith('check_slots');
+      for (const [, init] of fetchStub.mock.calls) {
+        expect(new Headers(init?.headers).has('X-Server-Timeout')).toBe(false);
+        expect(init?.signal).toBeTruthy();
+      }
       const request = JSON.parse(String(fetchStub.mock.calls[1]![1]!.body));
       expect(request.contents[1].parts[0]).toMatchObject(lookup);
       expect(request.contents[2].parts[0].functionResponse).toMatchObject({
