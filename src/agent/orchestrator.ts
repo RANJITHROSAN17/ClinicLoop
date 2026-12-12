@@ -481,9 +481,18 @@ export class AgentOrchestrator {
           'Explicit SMS consent is required to join the waitlist.',
         );
       const appointmentType = parseAppointmentType(args.appointmentType);
-      const { startUtc, endUtc } = normalizeTimeWindow(args.windowStart, args.windowEnd, now, {
-        requireFutureStart: true,
-      });
+      const { startUtc: requestedStart, endUtc } = normalizeTimeWindow(args.windowStart, args.windowEnd, now);
+      // A rolling window can start at the model's prompt time or at local midnight.
+      // Offer only the remaining interval, never extend the end or change it after read-back.
+      const firstSafeMinute = (Math.floor(expiresAtMs / 60_000) + 1) * 60_000;
+      const startUtc =
+        Date.parse(requestedStart) <= expiresAtMs ? new Date(firstSafeMinute).toISOString() : requestedStart;
+      if (Date.parse(startUtc) >= Date.parse(endUtc)) {
+        throw new ClinicLoopError(
+          'TIME_WINDOW_INVALID',
+          'That window ends too soon to confirm. Please choose a later time.',
+        );
+      }
       const target = { appointmentType, windowStartUtc: startUtc, windowEndUtc: endUtc, smsConsent: true };
       const readback = session.tamil
         ? tamilReadback('join_waitlist', appointmentType, startUtc, endUtc)

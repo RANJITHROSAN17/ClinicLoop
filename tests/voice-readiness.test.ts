@@ -293,3 +293,76 @@ describe('Voice launch checks', () => {
     }
   });
 });
+
+describe('Rolling waitlist confirmation', () => {
+  const now = '2026-12-12T08:30:45.000Z';
+  function setup(start: string, end: string) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(now));
+    const database = openDatabase({ databasePath: ':memory:' });
+    const app = createApp({
+      database,
+      smsTransport: new MockSmsTransport(),
+      provider: {
+        mode: 'gemini',
+        async complete() {
+          return {
+            text: null,
+            toolCalls: [
+              {
+                id: 'wait',
+                name: 'prepare_confirmation',
+                arguments: JSON.stringify({
+                  action: 'join_waitlist',
+                  appointmentType: 'general_consultation',
+                  slotId: '',
+                  appointmentId: '',
+                  newSlotId: '',
+                  windowStart: start,
+                  windowEnd: end,
+                  smsConsent: true,
+                }),
+              },
+            ],
+          };
+        },
+      },
+    });
+    const session = new CallSession({ callSid: 'rolling', fromPhone: '+15005550007' });
+    const { orchestrator } = app.locals.clinicLoop as ClinicLoopAppContext;
+    const ask = (text: string) => orchestrator.handleTurn(session, text, session.beginTurn().signal);
+    return { database, ask, session };
+  }
+  it.each(['2026-12-11T18:30:00.000Z', now, '2026-12-12T08:31:00.000Z'])(
+    'stages only a future interval when the requested start is %s',
+    async (start) => {
+      const end = '2026-12-19T08:30:45.000Z';
+      const { database, ask } = setup(start, end);
+      try {
+        const readback = await ask('Join the waitlist for the next seven days. I consent to SMS offers.');
+        expect(readback).toMatch(/2:03\s*pm/i);
+        expect(database.prepare('SELECT id FROM waitlist').get()).toBeUndefined();
+        vi.advanceTimersByTime(119000);
+        expect(await ask('yes')).toContain('on the SMS waitlist');
+        expect(database.prepare('SELECT window_start_utc, window_end_utc FROM waitlist').get()).toEqual({
+          window_start_utc: '2026-12-12T08:33:00.000Z',
+          window_end_utc: end,
+        });
+      } finally {
+        database.close();
+      }
+    },
+  );
+  it.each([now, '2026-12-12T08:31:00.000Z'])(
+    'does not extend expired or short windows ending %s',
+    async (end) => {
+      const { database, ask, session } = setup('2026-12-12T08:00:00.000Z', end);
+      try {
+        await ask('Join the waitlist. I consent to SMS offers.');
+        expect(session.pendingConfirmation).toBeNull();
+      } finally {
+        database.close();
+      }
+    },
+  );
+});
