@@ -1,4 +1,8 @@
 <p align="center">
+  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/c93b11126bced3b2d716fafe9f952b10031bf6cd.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-087a70?style=flat-square"></a>
   <a href=".github/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/RANJITHROSAN17/ClinicLoop/actions/workflows/ci.yml/badge.svg"></a>
   <a href="package.json"><img alt="Node.js 22" src="https://img.shields.io/badge/Node.js-22-22585c?style=flat-square"></a>
@@ -49,6 +53,21 @@ Open **[localhost:3100](http://localhost:3100)** and select **Simulate call → 
 To test a correction, choose **Try your own request** and type `Book a follow-up tomorrow`, then `Repeat`, then `No`. Check that the schedule hasn't changed.
 
 > **Demo scope:** The preview runs the scheduling logic against a separate in-memory database per session. Voice and SMS are simulated. It never opens your configured schedule or contacts Twilio or an AI provider. Optional browser speech features may use your browser vendor’s services. Use fictional details only.
+
+### Windows quick start
+
+1. [Download the two-phone rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/c93b11126bced3b2d716fafe9f952b10031bf6cd.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
+2. Install Node.js 22. Open the extracted folder containing `package.json` in VS Code and select **Terminal → New Terminal**.
+3. In PowerShell, run:
+
+```powershell
+npm.cmd ci
+npm.cmd run judge
+```
+
+Open **[localhost:3200](http://localhost:3200)** on the same laptop. No keys are needed for the default rehearsal. Phone A books, Phone B joins the waitlist, then A cancels. Reply from B with the code shown in its simulated SMS. Stop the server with **Ctrl+C**.
+
+For optional Gemini setup, see [the laptop guide](docs/development.md#optional-use-gemini-from-your-laptop-without-twilio). Gemini requests consume quota; calls and texts remain simulated.
 
 ## How it works
 

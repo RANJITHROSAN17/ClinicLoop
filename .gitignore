@@ -25,3 +25,6 @@ yarn-error.log*
 .DS_Store
 .vscode/
 .idea/
+
+# Local rehearsal download
+/ClinicLoop-laptop.zip
