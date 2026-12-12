@@ -193,7 +193,8 @@ function resetPractice() {
   practiceSocket = null;
   previous?.close();
   busy = false;
-  data = initialData;
+  if (window.pagesDemo) window.pagesDemo = createPagesDemo();
+  data = window.pagesDemo?.view() ?? initialData;
   selected = '';
   $('utterance').value = '';
   $('speechStatus').textContent = '';
@@ -207,6 +208,10 @@ function practice(payload) {
   $('filter').value = '';
   selected = '';
   busy = true;
+  if (window.pagesDemo) {
+    showReply(window.pagesDemo.turn(payload), payload);
+    return;
+  }
   if (practiceSocket?.readyState === WebSocket.OPEN) {
     practiceSocket.send(JSON.stringify(payload));
     return;
@@ -222,14 +227,7 @@ function practice(payload) {
       socket.send(JSON.stringify(payload));
       return;
     }
-    data = JSON.parse(e.data);
-    busy = false;
-    render();
-    if ($('aloud').checked && window.speechSynthesis && payload.action !== 'interrupt') {
-      const utterance = new SpeechSynthesisUtterance(data.rehearsal.answer);
-      utterance.lang = 'en-IN';
-      speechSynthesis.speak(utterance);
-    }
+    showReply(JSON.parse(e.data), payload);
   };
   socket.onclose = () => {
     if (socket === practiceSocket) {
@@ -237,6 +235,16 @@ function practice(payload) {
       $('voiceInfo').textContent = 'Practice session closed. Start a new simulation to continue.';
     }
   };
+}
+function showReply(snapshot, payload) {
+  data = snapshot;
+  busy = false;
+  render();
+  if ($('aloud').checked && window.speechSynthesis && payload.action !== 'interrupt') {
+    const utterance = new SpeechSynthesisUtterance(data.rehearsal.answer);
+    utterance.lang = 'en-IN';
+    speechSynthesis.speak(utterance);
+  }
 }
 function advance() {
   const demo = data.rehearsal;
@@ -323,5 +331,16 @@ async function refresh() {
   }
   if (!data?.rehearsal) setTimeout(refresh, 2000);
 }
-refresh();
-setInterval(countdown, 1000);
+if (window.pagesDemo) {
+  data = window.pagesDemo.view();
+  $('privacy').textContent =
+    'Scripted demo: try “Cancel my appointment” or “Book a follow-up tomorrow”. Fictional data only. Browser speech may be processed online.';
+  render();
+  $('demo').focus();
+} else {
+  refresh();
+}
+setInterval(() => {
+  if (window.pagesDemo?.expire()) render();
+  countdown();
+}, 1000);
