@@ -20,7 +20,9 @@ launch.onclick = async () => {
       document.title = 'ClinicLoop · Simulated clinic';
       window.scrollTo(0, 0);
     };
-    css.onerror = script.onerror = () => location.reload();
+    css.onerror = script.onerror = () => {
+      document.body.textContent = 'Staff demo unavailable. Check your connection and refresh.';
+    };
     document.head.append(css);
   } catch {
     launch.disabled = false;
@@ -28,3 +30,4 @@ launch.onclick = async () => {
       'Could not load the demo. Check your connection and try again.';
   }
 };
+launch.click();

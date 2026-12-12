@@ -202,3 +202,18 @@ it('does not propose a 9:30–10 visit when the caller must leave at 9:45', asyn
     room.close();
   }
 });
+
+it('offers both picker days and honors the selected afternoon time in a patient rehearsal', async () => {
+  const room = createJudgeRoom(undefined, false, true);
+  try {
+    expect(room.view().slots).toHaveLength(10);
+    const draft = await room.turn('A', 'voice', 'Book a follow-up the day after tomorrow at 2:00 PM.');
+    expect(draft.pending).toBe(true);
+    expect((await room.turn('A', 'voice', 'Yes')).slots[8]).toMatchObject({
+      status: 'booked',
+      ending: '006',
+    });
+  } finally {
+    room.close();
+  }
+});
