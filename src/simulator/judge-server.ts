@@ -25,6 +25,11 @@ app.use((_req, res, next) => {
   );
   next();
 });
+app.get('/patient', (_req, res) => res.sendFile('index.html', { root: process.cwd() }));
+app.get('/staff.html', (_req, res) => res.sendFile('staff.html', { root: process.cwd() }));
+app.get('/pages/room.js', (_req, res) => res.type('js').send('window.nodeRoom = true;'));
+app.use('/pages', express.static('pages'));
+app.use('/dashboard', express.static('dashboard'));
 app.use(express.static('judge'));
 app.get('/inter.woff2', (_req, res) => res.sendFile('dashboard/inter.woff2', { root: process.cwd() }));
 const server = createServer(app);
@@ -40,7 +45,8 @@ rooms.on('connection', (socket, request) => {
   socket.on('error', () => socket.terminate());
   if (rooms.clients.size > 16) return socket.close(1013);
   const chain = request.url === '/session?chain=1';
-  const room = createJudgeRoom(provider, chain);
+  const patient = request.url === '/session?patient=1';
+  const room = createJudgeRoom(provider, chain, patient);
   let busy = false,
     turns = 0;
   const send = (data: unknown) => {
@@ -70,7 +76,7 @@ rooms.on('connection', (socket, request) => {
     try {
       const { phone, mode, text } = JSON.parse(raw.toString());
       if (
-        !(chain ? ['A', 'B', 'C'] : ['A', 'B']).includes(phone) ||
+        !(patient ? ['A'] : chain ? ['A', 'B', 'C'] : ['A', 'B']).includes(phone) ||
         !['voice', 'sms', 'interrupt'].includes(mode) ||
         typeof text !== 'string' ||
         !text.trim() ||

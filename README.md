@@ -51,7 +51,9 @@ These are English examples for the Node agent. Use fictional details only. Calle
 
 ## Try the demo
 
-**[Open the GitHub Pages demo](https://ranjithrosan17.github.io/ClinicLoop/)** and choose **Try the demo**. This scripted browser walkthrough uses fictional data in the current tab. Refresh to reset. It does not run the server, use AI keys or send messages. The site publishes from `main` at the repository root, without a build command or secrets. Optional speech input may be processed by your browser vendor.
+![Patient preview — a fictional visit booked in chat with a separate confirmation](docs/assets/patient-preview.png)
+
+**[Open the GitHub Pages demo](https://ranjithrosan17.github.io/ClinicLoop/)** for the patient preview. Book by chat or choose a visit type, date and time. Review and confirm to update **My visit**. **Voice mode** uses browser speech for dictation and spoken replies, not a telephone call. Use **Three patients** for the A/B/C handoff, or **Staff demo** for the simulated front desk. Each view has its own fictional schedule, not a shared clinic record. Refresh to reset. It does not run the server, use AI keys or send messages. The site publishes from `main` at the repository root, without a build command or secrets. Optional speech input may be processed by your browser vendor.
 
 **For the full scheduling engine**, run the Node preview. From a checkout of this repository, use **Node.js 22** and npm. No `.env`, phone number, API key or paid account is required.
 
@@ -79,7 +81,9 @@ npm.cmd run judge
 
 Open **[localhost:3200](http://localhost:3200)** on the same laptop. No keys are needed for the default rehearsal. Phone A books, Phone B joins the waitlist, then A cancels. Reply from B with the code shown in its simulated SMS. Stop the server with **Ctrl+C**.
 
-**Try the three-caller scenario:** [Open the recovery rehearsal](http://localhost:3200/?chain=1) with the same server running. It starts with two fictional bookings and two waitlist opt-ins. Cancel and confirm on A. On B select **Use MOVE → Send**, then on C select **Use YES → Send**. Start over and try **Use PASS** on B instead. This scenario runs on the Node server, not the scripted Pages site.
+**Try the patient view:** With `npm.cmd run judge` (or `npm.cmd run judge:gemini` after private setup), open [localhost:3200/patient](http://localhost:3200/patient). The same interface now uses a fresh in-memory SQLite schedule and the selected agent. The optional Gemini mode can send messages to Google and consume quota. Only use fictional information. This is separate from the deployed Twilio telephone entry point and is not a production login or patient portal.
+
+**Try the three-caller scenario:** [Open the recovery rehearsal](http://localhost:3200/?chain=1) with the same server running. It starts with two fictional bookings and two waitlist opt-ins. Cancel and confirm on A. On B select **Use MOVE → Send**, then on C select **Use YES → Send**. Start over and try **Use PASS** on B instead. The Node version uses SQLite; the Pages version demonstrates the same handoff with browser-only rules.
 
 For optional Gemini setup, see [the laptop guide](docs/development.md#optional-use-gemini-from-your-laptop-without-twilio). Gemini requests consume quota; calls and texts remain simulated.
 

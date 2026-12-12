@@ -5,54 +5,108 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Try ClinicLoop’s interactive scheduling demo. Simulate a cancellation and recover an appointment by text without signing up."
+      content="Practice booking a fictional clinic appointment by chat or browser voice with ClinicLoop."
     />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>ClinicLoop · Voice scheduling and waitlist recovery</title>
+    <title>ClinicLoop · Patient preview</title>
     <link rel="stylesheet" href="pages/home.css" />
-    <script defer src="pages/simulation.js"></script>
-    <script defer src="pages/start.js"></script>
+    <script defer src="pages/room.js"></script>
+    <script defer src="pages/connect.js"></script>
+    <script defer src="pages/patient.js"></script>
   </head>
   <body>
     <header>
-      <strong><span aria-hidden="true">∞</span> ClinicLoop</strong
-      ><a href="https://github.com/RANJITHROSAN17/ClinicLoop">View on GitHub ↗</a>
+      <div class="wrap">
+        <strong><span aria-hidden="true">∞</span>ClinicLoop</strong>
+        <nav aria-label="Demo views">
+          <b>Patient</b><a id="chain" target="_blank" rel="noopener" href="judge/?chain=1">Three patients ↗</a
+          ><a id="launch" target="_blank" rel="noopener" href="staff.html">Staff demo ↗</a>
+        </nav>
+      </div>
     </header>
-    <main>
-      <section>
-        <small>Interactive clinic demo</small>
-        <h1>One cancellation.<br /><em>Another opening.</em></h1>
-        <p>
-          Take a call, free up an appointment and offer it to someone on the waitlist. See the same slot get
-          booked again with one text.
-        </p>
-        <button id="launch">Try the demo <span>→</span></button>
-        <p id="note" role="status">No sign-up. Fictional data. Calls and texts are simulated.</p>
-        <noscript>Enable JavaScript to run this demo.</noscript>
-      </section>
-      <aside aria-label="Example of a recovered appointment">
-        <div class="card">
-          <div class="top"><b>9:30 AM</b><span>Recovered</span></div>
-          <p>General consultation</p>
-          <ol>
-            <li>
-              <b>Caller ••• 006</b>
-              <p>“I need to cancel my appointment.”</p>
-            </li>
-            <li>
-              <b>ClinicLoop</b>
-              <p>Cancellation confirmed. Opening held for the next eligible caller.</p>
-            </li>
-            <li>
-              <b>Waitlist ••• 007</b>
-              <p>Accepted by SMS. Appointment booked.</p>
-            </li>
-          </ol>
+    <main class="wrap">
+      <div class="heading">
+        <div>
+          <div class="eyebrow">Tambaram Care Clinic &nbsp; / &nbsp; Patient preview</div>
+          <h1>Let’s plan your visit.</h1>
+          <p>Choose a time or ask the assistant. All times are in India time (IST).</p>
         </div>
-      </aside>
+        <button id="reset" class="light">↻ &nbsp; Start over</button>
+      </div>
+      <div class="layout">
+        <section class="assistant" aria-label="Appointment conversation">
+          <div class="bar">
+            <span class="avatar" aria-hidden="true"
+              ><svg viewBox="0 0 32 32"><path d="M4 14v5m6-11v16m6-20v24m6-19v14m6-10v6" /></svg
+            ></span>
+            <div>
+              <h2>Clinic assistant</h2>
+              <small id="agent">Connecting…</small>
+            </div>
+            <button id="voice">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-3-2 2a15 15 0 0 1-6-6l2-2-3-5z"
+                /></svg
+              ><span>Voice mode</span>
+            </button>
+          </div>
+          <div id="log" role="log" aria-label="Conversation"></div>
+          <div class="controls">
+            <div id="choices"></div>
+            <form>
+              <input
+                id="message"
+                aria-label="Message the assistant"
+                autocomplete="off"
+                maxlength="500"
+                placeholder="Ask about an appointment…"
+                required
+              /><button id="send" aria-label="Send message">
+                <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+              </button>
+            </form>
+            <div id="speech" hidden>
+              <button id="mic" type="button">Speak</button
+              ><button id="interrupt" type="button">Interrupt</button><span id="notice" role="status"></span>
+            </div>
+            <small id="privacy">Fictional bookings only. No calls or texts are sent. Refresh to reset.</small>
+          </div>
+        </section>
+        <aside>
+          <section class="visit">
+            <div class="title">
+              <h2>My visit</h2>
+              <small id="badge">Preview</small>
+            </div>
+            <div id="visit" aria-live="polite">Checking schedule…</div>
+            <div id="manage"></div>
+          </section>
+          <section class="picker">
+            <div class="title">
+              <h2>Find a time</h2>
+              <small>30 min</small>
+            </div>
+            <label for="type">Visit type</label
+            ><select id="type">
+              <option value="general_consultation">General consultation</option>
+              <option value="follow_up">Follow-up</option>
+              <option value="vaccination">Vaccination</option>
+            </select>
+            <div id="days" role="group" aria-label="Choose day"></div>
+            <div id="times" role="group" aria-label="Available times"></div>
+            <button id="wait" class="plain">Join waitlist</button>
+          </section>
+        </aside>
+      </div>
+      <footer>
+        <span>Demo only · Not a medical service. Don’t share personal or health details.</span
+        ><a href="https://github.com/RANJITHROSAN17/ClinicLoop">Source on GitHub ↗</a>
+      </footer>
+      <noscript>Enable JavaScript to use this demo.</noscript>
     </main>
   </body>
 </html>

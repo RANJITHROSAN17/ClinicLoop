@@ -12,7 +12,11 @@ import { parseOfferReply, passWaitlistOffer } from '../domain/waitlist.js';
 import { ClinicLoopError } from '../domain/errors.js';
 
 // Fictional handsets share a fresh schedule, never the deployment DB.
-export function createJudgeRoom(provider: AgentProvider = new MockProvider(), chain = false) {
+export function createJudgeRoom(
+  provider: AgentProvider = new MockProvider(),
+  chain = false,
+  patient = false,
+) {
   const db = openDatabase({ databasePath: ':memory:' });
   try {
     extendDemoSchedule(db);
@@ -56,17 +60,16 @@ export function createJudgeRoom(provider: AgentProvider = new MockProvider(), ch
     let delivered = 0;
     function view() {
       const { slots, zone, queue, recovered, moved, minutesEarlier } = snapshot(db, provider.mode, 'mock');
-      const messages = sms.sentMessages
-        .slice(delivered)
-        .map((m) => ({
-          phone: m.to === phones.A.fromPhone ? 'A' : m.to === phones.B.fromPhone ? 'B' : 'C',
-          body: m.body,
-        }));
+      const messages = sms.sentMessages.slice(delivered).map((m) => ({
+        phone: m.to === phones.A.fromPhone ? 'A' : m.to === phones.B.fromPhone ? 'B' : 'C',
+        body: m.body,
+      }));
       delivered = sms.sentMessages.length;
       return {
         agent: provider.mode,
         slots: slots.filter(
-          (slot, i) => i < (chain ? 6 : 5) || (slot as { status: string }).status !== 'available',
+          (slot, i) =>
+            i < (patient ? 10 : chain ? 6 : 5) || (slot as { status: string }).status !== 'available',
         ),
         zone,
         queue,
@@ -136,7 +139,7 @@ export function createJudgeRoom(provider: AgentProvider = new MockProvider(), ch
           }
         }
         await outboxDispatcher.flushSimulation();
-        return { ...view(), phone: id, answer, mode };
+        return { ...view(), phone: id, answer, mode, pending: Boolean(phone.pendingConfirmation) };
       },
       async tick() {
         if (!service.expireOffers().expiredOfferIds.length) return;

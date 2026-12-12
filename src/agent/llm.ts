@@ -266,7 +266,15 @@ export class MockProvider implements AgentProvider {
       } catch {
         return { text: 'I could not read the availability result. Please try again.', toolCalls: [] };
       }
+      const exact = /\bat (\d{1,2}):([0-5]\d)\s*([ap])m\b/.exec(text);
       const slot = envelope.data?.slots?.find((candidate) => {
+        if (exact) {
+          const expected = `${String(Number(exact[1]) % 12 + (exact[3] === 'p' ? 12 : 0)).padStart(2, '0')}:${exact[2]}`;
+          const actual = new Date(candidate.startsAtUtc).toLocaleTimeString('en-GB', {
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: CLINIC_TIMEZONE,
+          });
+          if (expected !== actual) return false;
+        }
         const hour = Number(
           new Intl.DateTimeFormat('en-GB', {
             hour: '2-digit',

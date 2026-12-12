@@ -1,16 +1,18 @@
 const $ = (id) => document.getElementById(id);
-const url = new URL('session', location.href);
-url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+if (window.nodeRoom) $('patient').href = '/patient';
 const chain = new URLSearchParams(location.search).get('chain') === '1';
 const names = { '006': 'A', '007': 'B', '008': 'C' };
 if (chain) {
-  url.search = '?chain=1';
   document.body.classList.add('chain');
   document.querySelector('h1').textContent = 'One cancellation. Two patients helped.';
   $('scenario').href = './';
   $('scenario').textContent = '← Two-phone rehearsal';
 }
-const socket = new WebSocket(url);
+const socket = connectPreview(chain);
+if (!window.nodeRoom) {
+  $('provider').parentElement.lastChild.textContent =
+    ' Calls and texts are simulated. Use fictional details only. Refresh to reset.';
+}
 const phones = {};
 let busy = true,
   recognition;
@@ -60,8 +62,7 @@ for (const id of chain ? ['A', 'B', 'C'] : ['A', 'B']) {
           'Cancel appointment': 'Cancel my appointment.',
         }
       : {
-          'Join waitlist':
-            'Waitlist for a general consultation for the next seven days. I consent to SMS offers.',
+          'Join waitlist': `Waitlist for a general consultation for the next ${window.nodeRoom ? 'seven' : 'two'} days. I consent to SMS offers.`,
         };
   const actions = chain && id !== 'A' ? {} : presets;
   const waiting = id === 'A' ? {} : { 'Leave waitlist': 'Leave the waitlist.' };
@@ -121,11 +122,18 @@ socket.onclose = () => {
 socket.onmessage = (event) => {
   const s = JSON.parse(event.data);
   lock(false);
+  const browser = s.agent === 'browser';
   const gemini = s.agent === 'gemini';
-  $('status').textContent = gemini ? 'Gemini enabled · SQLite rehearsal' : 'Connected · SQLite rehearsal';
-  $('provider').textContent = gemini
-    ? 'Requests send text to Gemini and use API quota.'
-    : 'Rule-based agent. No Gemini connection.';
+  $('status').textContent = browser
+    ? 'Browser rehearsal · Simulated'
+    : gemini
+      ? 'Gemini enabled · SQLite rehearsal'
+      : 'Connected · SQLite rehearsal';
+  $('provider').textContent = browser
+    ? 'Scripted demo in this tab.'
+    : gemini
+      ? 'Requests send text to Gemini and use API quota.'
+      : 'Rule-based agent. No Gemini connection.';
   if (s.answer) {
     log(s.phone, 'in', s.answer);
     if (s.mode === 'voice' && phones[s.phone].aloud.checked)
