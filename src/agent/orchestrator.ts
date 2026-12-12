@@ -665,7 +665,7 @@ export class AgentOrchestrator {
         return `${base}${smsFailureNote}${offerFailureNote}${mockNote}`;
       }
       const joined = data as { status: string };
-      return `You are ${joined.status === 'waiting' ? 'on' : 'still on'} the SMS waitlist for that time window.${mockNote}`;
+      return `You are ${joined.status === 'waiting' ? 'on' : 'still on'} the SMS waitlist for that time window. A text offer will tell you how to book, move an existing visit earlier, or pass. Joining alone never moves your booking.${mockNote}`;
     } catch (error) {
       return error instanceof ClinicLoopError
         ? error.message

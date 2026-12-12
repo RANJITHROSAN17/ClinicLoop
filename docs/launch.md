@@ -52,6 +52,8 @@ Use two consenting phones A and B. Record only redacted results, not full number
 | Voice and AI | A hears the AI greeting; no Twilio debugger errors. Request a consultation tomorrow. Compare the read-back with the clinic-local schedule. |
 | Interruption | Interrupt with “Actually, next week.” A bare yes after an interruption cannot commit the previous change. Corrected selection is read back before booking. |
 | Recovery | A books. B enrolls with SMS consent for the same type and full window. A cancels. Only B receives the offer. B replies `YES` plus the actual code. Slot returns to booked and recovered count increases once. |
+| Earlier appointment | With three consenting test phones, A books tomorrow morning, B books the following morning. Enroll B then C for both times with explicit consent. A cancels by calling. Verify both times in B’s offer, reject YES on a MOVE offer, then send MOVE with the actual code. B must have one booking. Only C receives the second offer. C accepts with YES and its own code. Expect one move and one recovery, not two recoveries. |
+| Decline | In a fresh scenario have B reply PASS plus the code. C receives the first opening immediately. B retains the original visit. Verify opt-out behavior separately with your messaging provider. |
 | Reschedule | Move a booking and check both slots. A rejection must not modify either slot. |
 | Silence and scope | Wait for the 40-second reminder and a further 20 seconds for closing. Ask a medical question separately: no clinical recommendation. |
 | Latency | On ten turns measure end of speech to first **audible** response and time to useful result, including corrections. Report median and slowest. Dashboard server elapsed time excludes speech recognition, network and TTS. |

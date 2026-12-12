@@ -7,7 +7,7 @@
 
 A small clinic's front desk has two jobs when someone cancels: update the schedule and find another patient who can actually use that time. ClinicLoop handles both. Callers can ask about openings, book, move or cancel an appointment. The assistant reads back the exact action and local time. An interruption invalidates the proposal. Nothing is booked until the caller confirms.
 
-When a slot opens, the oldest eligible opt-in entry gets a temporary hold and a one-time SMS offer. Only a reply from the selected number with the correct code can claim it. If time runs out, another eligible caller gets a chance. The dashboard shows a concrete outcome: a released slot booked again.
+When a slot opens, the oldest eligible opt-in entry gets a temporary hold and a one-time SMS offer. If that person already has a later visit, they can move it forward without booking twice. Their old time can then go to someone else. A person who cannot make it can pass immediately instead of blocking the queue. Only a reply from the selected number with the correct code can claim it. If time runs out, another eligible caller gets a chance. The dashboard reports earlier visits separately from newly booked openings.
 
 ## How we built it
 

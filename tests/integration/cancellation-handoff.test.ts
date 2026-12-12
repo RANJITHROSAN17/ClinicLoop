@@ -381,3 +381,81 @@ describe('M4 cancellation-to-waitlist SMS handoff', () => {
     }
   });
 });
+
+it('reassigns a hold immediately on sender-bound PASS without reoffering the same slot on replay', async () => {
+  setM4Environment();
+  const fixture = createSeededFixture({ secondWaitlist: true });
+  const local = await listen(fixture.server);
+  let socket: WebSocket | undefined;
+  try {
+    const cancelled = await cancelSeededAppointment(fixture, local.wsUrl);
+    socket = cancelled.socket;
+    const body = `pass ${cancelled.code}`;
+    await postInboundSms(local.httpUrl, { from: fixture.ownerPhone, body });
+    const status = () =>
+      fixture.database
+        .prepare('SELECT status FROM waitlist_offers WHERE id=?')
+        .pluck()
+        .get(cancelled.offerId);
+    expect(status()).toBe('queued');
+    await postInboundSms(local.httpUrl, { from: fixture.waitlistPhone, body });
+    await postInboundSms(local.httpUrl, { from: fixture.waitlistPhone, body });
+    expect(status()).toBe('declined');
+    expect(
+      fixture.database.prepare('SELECT status FROM waitlist WHERE id=?').pluck().get(fixture.waitlistId),
+    ).toBe('waiting');
+    expect(fixture.provider.sentMessages.filter((m) => m.to === '+12125550100')).toHaveLength(1);
+    expect(
+      fixture.database
+        .prepare("SELECT COUNT(*) FROM waitlist_offers WHERE slot_id=? AND status='queued'")
+        .pluck()
+        .get(fixture.slotId),
+    ).toBe(1);
+  } finally {
+    await dispose(fixture, local, socket);
+  }
+});
+
+it('requires MOVE rather than YES at the SMS webhook and preserves the original appointment ID', async () => {
+  setM4Environment();
+  const fixture = createSeededFixture();
+  const db = fixture.database;
+  const local = await listen(fixture.server);
+  let socket: WebSocket | undefined;
+  try {
+    const later = db
+      .prepare(
+        "SELECT id FROM slots WHERE appointment_type='general_consultation' AND status='available' ORDER BY starts_at_utc LIMIT 1",
+      )
+      .pluck()
+      .get();
+    db.prepare("UPDATE slots SET status='booked' WHERE id=?").run(later);
+    db.prepare(
+      `INSERT INTO appointments(id,slot_id,patient_phone_e164,appointment_type,status,created_at_utc,updated_at_utc)
+      SELECT 'original',id,?,'general_consultation','booked',created_at_utc,created_at_utc FROM slots WHERE id=?`,
+    ).run(fixture.waitlistPhone, later);
+    socket = await connectCaller(local.wsUrl, fixture.ownerPhone);
+    await callPrompt(socket, 'Cancel my appointment.');
+    await callPrompt(socket, 'Yes.');
+    const code = fixture.provider.sentMessages
+      .find((m) => m.to === fixture.waitlistPhone)!
+      .body.match(/MOVE ([A-F0-9]{8})/)![1];
+    const booked = () => db.prepare("SELECT slot_id FROM appointments WHERE id='original'").pluck().get();
+    await postInboundSms(local.httpUrl, { from: fixture.waitlistPhone, body: `YES ${code}` });
+    expect(booked()).toBe(later);
+    const moved = await postInboundSms(local.httpUrl, { from: fixture.waitlistPhone, body: `move ${code}` });
+    expect(await moved.text()).toContain('<Response/>');
+    expect(booked()).toBe(fixture.slotId);
+    expect(db.prepare('SELECT status FROM slots WHERE id=?').pluck().get(later)).toBe('available');
+    expect(
+      db
+        .prepare(
+          "SELECT count(*) FROM appointments WHERE patient_phone_e164=? AND appointment_type='general_consultation' AND status='booked'",
+        )
+        .pluck()
+        .get(fixture.waitlistPhone),
+    ).toBe(1);
+  } finally {
+    await dispose(fixture, local, socket);
+  }
+});

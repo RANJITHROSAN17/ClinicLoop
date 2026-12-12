@@ -23,3 +23,15 @@
 ## Editing notes
 
 Keep the full video below 3:00. If a provider delay occurs, cut the dead air—do not skip the confirmation gate, consent, or medical-advice refusal. The schedule viewer refreshes at its configured interval (2 seconds by default); narrate the database transaction as atomic and show the next refresh rather than implying a browser push event.
+
+## Stronger alternative: three consenting phones, same 2:45 limit
+
+Use only after a successful [live acceptance run](launch.md#3-record-evidence-before-releasing). For practice, `npm run judge` then `http://localhost:3200/?chain=1` uses simulated phones, not a submission endpoint. For the real video, stage A tomorrow, B one day later and both B and C opted in, in that order, for the same service and both complete times. Protect identities and blur claim codes.
+
+| Time | Show and say |
+|---|---|
+| 0:00–0:35 | Start on a live Twilio call: “I need to cancel tomorrow’s appointment.” Interrupt the read-back, show the unchanged schedule, request cancellation again and confirm. |
+| 0:35–1:10 | Show B’s actual offer displaying both times. “B has an appointment, but would like to come sooner. Their original booking stays safe until they explicitly agree.” Reply `MOVE` with B’s code. |
+| 1:10–1:45 | Show B booked earlier and the old time held for C. C replies `YES` with C’s code. Show both bookings. If B passes instead, show only the actual outcome. |
+| 1:45–2:20 | “One visit moved earlier. One new booking. We count these separately.” Show the actual timestamps and metrics. Explain how ConversationRelay, the AI read tools, confirmation and a SQLite transaction connect to Twilio Messaging. |
+| 2:20–2:45 | Show the public repository, explain the fictional-data limitation and end on the schedule. Put judge access details in the submission, never provider credentials. |

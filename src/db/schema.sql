@@ -138,3 +138,14 @@ CREATE TABLE IF NOT EXISTS sms_budget (
   utc_day TEXT PRIMARY KEY,
   attempted INTEGER NOT NULL CHECK(attempted >= 0)
 );
+
+-- A MOVE reply authorizes only this exact existing booking and original time.
+-- Additive table: older databases and outstanding YES offers require no rewrite.
+CREATE TABLE IF NOT EXISTS waitlist_moves (
+  offer_id TEXT PRIMARY KEY REFERENCES waitlist_offers(id) ON DELETE CASCADE,
+  appointment_id TEXT NOT NULL REFERENCES appointments(id),
+  original_slot_id TEXT NOT NULL REFERENCES slots(id),
+  original_start_utc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_waitlist_passed_slot ON waitlist_offers(slot_id,waitlist_id) WHERE status='declined';
+CREATE INDEX IF NOT EXISTS idx_waitlist_active_recipient ON waitlist(patient_phone_e164) WHERE status='offered';

@@ -43,7 +43,15 @@ export function snapshot(db: Database.Database, agent: string, sms: string) {
       )
       .pluck()
       .get(),
-    recovered: db.prepare("SELECT count(*) FROM waitlist_offers WHERE status='accepted'").pluck().get(),
+    ...(db
+      .prepare(
+        `SELECT count(*) FILTER (WHERE m.offer_id IS NULL) AS recovered,
+      count(m.offer_id) AS moved,
+      coalesce(sum(round((julianday(m.original_start_utc)-julianday(s.starts_at_utc))*1440)),0) AS minutesEarlier
+      FROM waitlist_offers o JOIN slots s ON s.id=o.slot_id
+      LEFT JOIN waitlist_moves m ON m.offer_id=o.id WHERE o.status='accepted'`,
+      )
+      .get() as { recovered: number; moved: number; minutesEarlier: number }),
     events: db
       .prepare(
         `SELECT created_at_utc AS at,message_type AS kind, substr(to_phone_e164,-3) AS ending,
@@ -52,7 +60,9 @@ export function snapshot(db: Database.Database, agent: string, sms: string) {
       FROM sms_outbox LEFT JOIN sms_receipts ON provider_sid=provider_message_sid
       UNION ALL SELECT updated_at_utc,'appointment',substr(patient_phone_e164,-3),status FROM appointments
       UNION ALL SELECT created_at_utc,'waitlist',substr(patient_phone_e164,-3),status FROM waitlist
-      UNION ALL SELECT responded_at_utc,'recovered',NULL,'booked' FROM waitlist_offers WHERE status='accepted'
+      UNION ALL SELECT o.responded_at_utc,CASE WHEN m.offer_id IS NULL THEN 'recovered' ELSE 'moved' END,NULL,'booked'
+        FROM waitlist_offers o LEFT JOIN waitlist_moves m ON m.offer_id=o.id WHERE o.status='accepted'
+      UNION ALL SELECT responded_at_utc,'waitlist',NULL,'declined' FROM waitlist_offers WHERE status='declined'
       UNION ALL SELECT json_extract(metadata_json,'$.events[#-1].at'),'call',substr(from_phone_e164,-3),outcome FROM call_logs
       ORDER BY at DESC LIMIT 40`,
       )

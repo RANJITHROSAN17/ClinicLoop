@@ -270,3 +270,84 @@ describe('waitlist acceptance and expiry', () => {
     }
   });
 });
+
+it.each(['overlap', 'ambiguous', 'earlier'])(
+  'skips an unsafe %s match in favor of the next eligible caller',
+  (scenario) => {
+    const { database, service } = fixture();
+    try {
+      const { appointmentId } = addSlotAndAppointment(database);
+      addWaitlist(database, 'first', { phone: FIRST });
+      addWaitlist(database, 'second', { phone: SECOND });
+      const add = (id: string, type: string, time: string) => {
+        const start = new Date(`2026-12-11T${time}:00Z`);
+        database
+          .prepare('INSERT INTO slots VALUES(?,?,?,?,?,?)')
+          .run(
+            id,
+            type,
+            start.toISOString(),
+            new Date(start.getTime() + 1800000).toISOString(),
+            'booked',
+            NOW.toISOString(),
+          );
+        database
+          .prepare('INSERT INTO appointments VALUES(?,?,?,?,?,?,?)')
+          .run(id, id, FIRST, type, 'booked', NOW.toISOString(), NOW.toISOString());
+      };
+      if (scenario === 'overlap') add('other', 'follow_up', '04:15');
+      if (scenario === 'earlier') add('early', 'general_consultation', '02:30');
+      if (scenario === 'ambiguous') {
+        add('later', 'general_consultation', '05:00');
+        add('another', 'general_consultation', '06:30');
+      }
+      const result = service.cancelAppointment(
+        { appointmentId, confirmed: true, confirmationId: challenge(service, appointmentId) },
+        OWNER,
+      );
+      expect(result.waitlistOffer?.waitlistEntryId).toBe('second');
+    } finally {
+      database.close();
+    }
+  },
+);
+
+it('rolls the entire move back if the next offer cannot be queued', () => {
+  const { database, service } = fixture();
+  try {
+    const { appointmentId } = addSlotAndAppointment(database);
+    addWaitlist(database, 'first', { phone: FIRST });
+    addWaitlist(database, 'second', { phone: SECOND });
+    database
+      .prepare(
+        `INSERT INTO slots VALUES ('later','general_consultation','2026-12-11T06:00:00.000Z','2026-12-11T06:30:00.000Z','booked',?)`,
+      )
+      .run(NOW.toISOString());
+    database
+      .prepare(`INSERT INTO appointments VALUES ('original','later',?,'general_consultation','booked',?,?)`)
+      .run(FIRST, NOW.toISOString(), NOW.toISOString());
+    const offer = service.cancelAppointment(
+      { appointmentId, confirmed: true, confirmationId: challenge(service, appointmentId) },
+      OWNER,
+    ).waitlistOffer!;
+    const body = database
+      .prepare('SELECT body FROM sms_outbox WHERE id=?')
+      .pluck()
+      .get(offer.outboxId) as string;
+    const claimCode = body.match(/MOVE ([A-F0-9]{8})/)![1]!;
+    database.exec(
+      `CREATE TRIGGER reject_second BEFORE INSERT ON sms_outbox BEGIN SELECT RAISE(ABORT,'queue unavailable'); END`,
+    );
+    expect(() =>
+      service.acceptWaitlistOffer({ offerId: offer.offerId, claimCode, command: 'MOVE' }, FIRST),
+    ).toThrow('queue unavailable');
+    expect(database.prepare("SELECT slot_id FROM appointments WHERE id='original'").pluck().get()).toBe(
+      'later',
+    );
+    expect(database.prepare("SELECT status FROM slots WHERE id='later'").pluck().get()).toBe('booked');
+    expect(database.prepare("SELECT status FROM slots WHERE id='cancel-slot'").pluck().get()).toBe('held');
+    expect(database.prepare('SELECT status FROM waitlist_offers').all()).toEqual([{ status: 'queued' }]);
+  } finally {
+    database.close();
+  }
+});

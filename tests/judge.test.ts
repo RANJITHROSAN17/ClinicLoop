@@ -64,3 +64,51 @@ it('counts model requests across room resets and never sends SMS to a live provi
     b.close();
   }
 });
+
+it.each(['MOVE', 'PASS'] as const)('keeps B booked until %s, then gives C a real claim', async (command) => {
+  const room = createJudgeRoom(undefined, true);
+  try {
+    await room.turn('A', 'voice', 'Cancel my appointment');
+    const held = await room.turn('A', 'voice', 'yes');
+    const code = held.messages.find((m) => m.phone === 'B')!.body.match(/MOVE ([A-F0-9]{8})/)![1];
+    expect(held.slots[5]).toMatchObject({ ending: '007', status: 'booked' });
+    for (const [id, text] of [
+      ['C', `${command} ${code}`],
+      ['B', `YES ${code}`],
+    ] as const) {
+      const denied = await room.turn(id, 'sms', text);
+      expect(denied.slots[0]).toMatchObject({ status: 'held' });
+      expect(denied.slots[5]).toMatchObject({ ending: '007' });
+    }
+    const handoff = await room.turn('B', 'sms', `${command} ${code}`);
+    expect(handoff.recovered).toBe(0);
+    expect(handoff.minutesEarlier).toBe(command === 'MOVE' ? 1440 : 0);
+    expect(handoff.slots[command === 'MOVE' ? 0 : 5]).toMatchObject({ ending: '007' });
+    expect((await room.turn('B', 'sms', `${command} ${code}`)).answer).toContain('rejected');
+    const claim = handoff.messages.find((m) => m.phone === 'C')!.body.match(/YES [A-F0-9]{8}/)![0];
+    const done = await room.turn('C', 'sms', claim);
+    expect(done.slots[command === 'MOVE' ? 5 : 0]).toMatchObject({ ending: '008' });
+    expect(done.recovered).toBe(1);
+    expect(done.moved).toBe(command === 'MOVE' ? 1 : 0);
+    expect(done.queue.length).toBe(command === 'MOVE' ? 0 : 1);
+  } finally {
+    room.close();
+  }
+});
+
+it('rejects a move when B has cancelled the original appointment since the offer', async () => {
+  const room = createJudgeRoom(undefined, true);
+  try {
+    await room.turn('A', 'voice', 'Cancel my appointment');
+    const held = await room.turn('A', 'voice', 'yes');
+    const move = held.messages.find((m) => m.phone === 'B')!.body.match(/MOVE [A-F0-9]{8}/)![0];
+    await room.turn('B', 'voice', 'Cancel my appointment');
+    await room.turn('B', 'voice', 'yes');
+    const stale = await room.turn('B', 'sms', move);
+    expect(stale.answer).toContain('rejected');
+    expect(stale.moved).toBe(0);
+    expect(stale.slots[0]).toMatchObject({ status: 'held' });
+  } finally {
+    room.close();
+  }
+});

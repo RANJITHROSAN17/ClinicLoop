@@ -35,10 +35,16 @@ The product is intentionally split into a conversational boundary and a determin
 
 ## SMS claim sequence
 
-1. The signed Twilio inbound webhook at `POST /sms/inbound` reads `From`, `Body`, and the provider message identifier. It accepts only case-insensitive, whitespace-tolerant `YES <8-hex-code>` messages.
+1. The signed Twilio inbound webhook at `POST /sms/inbound` reads `From`, `Body`, and the provider message identifier. It accepts only case-insensitive, whitespace-tolerant `YES`, `MOVE` or `PASS` followed by a space and an eight-character hex code.
 2. The sender must match the E.164 phone on the offer. The service compares the submitted code hash, expiry, and held-slot state inside the claim transaction.
 3. The winning transaction books the slot, marks the offer accepted, and marks the waitlist entry booked. SQLite serializes competing writers and the active appointment index permits only one winner.
 4. A stable idempotency key queues the confirmation SMS. Replays, invalid codes, wrong senders, expired offers, and concurrent losers do not create a second booking. Expiry releases the hold and atomically offers the slot to the next eligible caller.
+
+## Earlier appointments without duplicate bookings
+
+Before offering, the service skips a phone with an outstanding offer, a conflicting visit of another type, multiple upcoming bookings of the requested type or an existing visit as early as the opening. With exactly one later visit of that type, `waitlist_moves` binds the offer to the existing appointment, slot and original start. The appointment stays intact until a sender-bound `MOVE` authorizes that specific change. A plain `YES` cannot move it. The service rechecks the current schedule at acceptance, updates the existing appointment and offers the prior slot in the same immediate transaction. A stale offer cannot create a replacement appointment. `PASS` preserves the request for other times, excludes the same recipient for this slot and immediately tries the next candidate. It is not a messaging opt-out. Configure provider opt-out handling separately.
+
+The dashboard counts accepted new bookings separately from accepted moves. Minutes earlier are summed from the two scheduled start times for each accepted move, not time saved by staff. The totals represent historical actions, not unique people or attended visits.
 
 ## Delivery and recovery
 

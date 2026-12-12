@@ -219,3 +219,100 @@ form button:hover {
     height: 174px;
   }
 }
+[hidden] {
+  display: none !important;
+}
+nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  letter-spacing: 0;
+}
+nav a {
+  font-size: 14px;
+  color: #006c60;
+  font-weight: 600;
+}
+.sms button {
+  display: inline-block;
+  padding: 6px 8px;
+  margin: 7px 6px 0 0;
+}
+.sms button:first-of-type {
+  margin-left: 6px;
+}
+.totals {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#impact {
+  font-size: 13px;
+}
+.chain .desk {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: center;
+  gap: 0 32px;
+  order: -1;
+  background: #fff;
+  box-shadow: 0 5px 15px #033c3806;
+}
+.chain .desk h2,
+.chain .desk #date {
+  grid-column: 1;
+}
+.chain #schedule {
+  grid-column: 2;
+  grid-row: 1/4;
+}
+.chain .totals {
+  grid-column: 3;
+  grid-row: 1/4;
+  padding: 0;
+}
+.chain .row {
+  padding: 7px 0;
+}
+.chain .row:last-child {
+  border: 0;
+}
+.chain .row.held {
+  background: #fff6e4;
+}
+.chain .log {
+  height: 196px;
+}
+@media (max-width: 1020px) {
+  .chain .desk {
+    display: block;
+  }
+  .chain .grid {
+    grid-template-columns: 1fr;
+  }
+  .chain .phone {
+    grid-column: 1/-1;
+  }
+  .chain .totals {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 690px) {
+  header,
+  nav {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .chain .grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .chain section {
+    margin: 0;
+  }
+}

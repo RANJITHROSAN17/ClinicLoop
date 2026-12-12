@@ -8,10 +8,11 @@ import { OutboxDispatcher } from '../services/outbox.js';
 import { CallSession } from '../agent/call-state.js';
 import { AgentOrchestrator } from '../agent/orchestrator.js';
 import { MockProvider, type AgentProvider } from '../agent/llm.js';
+import { parseOfferReply, passWaitlistOffer } from '../domain/waitlist.js';
 import { ClinicLoopError } from '../domain/errors.js';
 
-// A pair of fictional handsets share a fresh schedule, never the deployment DB.
-export function createJudgeRoom(provider: AgentProvider = new MockProvider()) {
+// Fictional handsets share a fresh schedule, never the deployment DB.
+export function createJudgeRoom(provider: AgentProvider = new MockProvider(), chain = false) {
   const db = openDatabase({ databasePath: ':memory:' });
   try {
     extendDemoSchedule(db);
@@ -24,35 +25,79 @@ export function createJudgeRoom(provider: AgentProvider = new MockProvider()) {
     const phones = {
       A: new CallSession({ callSid: 'callerA', fromPhone: '+15005550006' }),
       B: new CallSession({ callSid: 'callerB', fromPhone: '+15005550007' }),
+      C: new CallSession({ callSid: 'callerC', fromPhone: '+15005550008' }),
     };
+    // Rehearse a busy clinic with pre-existing, fictional appointments and opt-ins.
+    if (chain) {
+      const openings = db
+        .prepare(
+          "SELECT id,starts_at_utc,ends_at_utc FROM slots WHERE appointment_type='general_consultation' ORDER BY starts_at_utc LIMIT 3",
+        )
+        .all() as { id: string; starts_at_utc: string; ends_at_utc: string }[];
+      const first = openings[0]!,
+        later = openings[2]!;
+      const now = new Date().toISOString();
+      for (const [id, slot] of [
+        ['A', first],
+        ['B', later],
+      ] as const) {
+        db.prepare("UPDATE slots SET status='booked' WHERE id=?").run(slot.id);
+        db.prepare(
+          `INSERT INTO appointments (id,slot_id,patient_phone_e164,appointment_type,status,created_at_utc,updated_at_utc)
+          VALUES (?,?,?,'general_consultation','booked',?,?)`,
+        ).run(id, slot.id, phones[id].fromPhone, now, now);
+      }
+      for (const id of ['B', 'C'] as const)
+        db.prepare(
+          `INSERT INTO waitlist (id,patient_phone_e164,appointment_type,window_start_utc,window_end_utc,sms_consent,status,created_at_utc)
+        VALUES (?,?,'general_consultation',?,?,1,'waiting',?)`,
+        ).run(id, phones[id].fromPhone, first.starts_at_utc, later.ends_at_utc, now);
+    }
     let delivered = 0;
     function view() {
-      const { slots, zone, queue, recovered } = snapshot(db, provider.mode, 'mock');
+      const { slots, zone, queue, recovered, moved, minutesEarlier } = snapshot(db, provider.mode, 'mock');
       const messages = sms.sentMessages
         .slice(delivered)
-        .map((m) => ({ phone: m.to === phones.A.fromPhone ? 'A' : 'B', body: m.body }));
+        .map((m) => ({
+          phone: m.to === phones.A.fromPhone ? 'A' : m.to === phones.B.fromPhone ? 'B' : 'C',
+          body: m.body,
+        }));
       delivered = sms.sentMessages.length;
       return {
         agent: provider.mode,
-        slots: slots.filter((slot, i) => i < 5 || (slot as { status: string }).status !== 'available'),
+        slots: slots.filter(
+          (slot, i) => i < (chain ? 6 : 5) || (slot as { status: string }).status !== 'available',
+        ),
         zone,
         queue,
         recovered,
+        moved,
+        minutesEarlier,
         messages,
       };
     }
     function reply(phone: CallSession, text: string) {
-      const code = /^YES\s+([A-F0-9]{8})$/i.exec(text.trim())?.[1]?.toUpperCase();
-      const message =
-        code &&
-        sms.sentMessages.find(
-          (m) => m.idempotencyKey.startsWith('waitlist-offer:') && m.body.includes('YES ' + code + ' '),
-        );
-      if (!code || !message) return 'No matching offer. Reply YES followed by the eight-character code.';
+      const parsed = parseOfferReply(text);
+      if (!parsed) return 'No matching offer. Use the exact reply in the SMS.';
+      const { command, code } = parsed;
+      const message = sms.sentMessages.find(
+        (m) =>
+          m.idempotencyKey.startsWith('waitlist-offer:') &&
+          m.to === phone.fromPhone &&
+          m.body.includes(' ' + code + ' '),
+      );
+      if (!message) return 'Claim rejected. No matching offer for this phone.';
       const offerId = message.idempotencyKey.slice('waitlist-offer:'.length);
       try {
+        if (command === 'PASS') {
+          passWaitlistOffer(db, { offerId, claimCode: code, callerPhone: phone.fromPhone });
+          return 'Opening skipped. Your waitlist request stays active for other times.';
+        }
         db.transaction(() => {
-          const accepted = service.acceptWaitlistOffer({ offerId, claimCode: code }, phone.fromPhone);
+          const accepted = service.acceptWaitlistOffer(
+            { offerId, claimCode: code, command },
+            phone.fromPhone,
+          );
           service.sendConfirmation(
             {
               appointmentId: accepted.appointmentId,
@@ -70,7 +115,7 @@ export function createJudgeRoom(provider: AgentProvider = new MockProvider()) {
     }
     return {
       view,
-      async turn(id: 'A' | 'B', mode: 'voice' | 'sms' | 'interrupt', text: string) {
+      async turn(id: 'A' | 'B' | 'C', mode: 'voice' | 'sms' | 'interrupt', text: string) {
         const phone = phones[id];
         service.expireOffers();
         let answer: string;
@@ -101,6 +146,7 @@ export function createJudgeRoom(provider: AgentProvider = new MockProvider()) {
       close() {
         phones.A.close();
         phones.B.close();
+        phones.C.close();
         db.close();
       },
     };

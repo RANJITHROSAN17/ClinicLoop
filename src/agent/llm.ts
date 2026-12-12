@@ -281,7 +281,7 @@ export class MockProvider implements AgentProvider {
       });
       if (!envelope.ok || !slot)
         return {
-          text: 'I could not find a future slot in that window. Would you like a different date?',
+          text: 'I could not find a future slot in that window. Would you like another date or to join the SMS waitlist?',
           toolCalls: [],
         };
       if (moving) {

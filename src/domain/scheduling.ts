@@ -442,7 +442,7 @@ export class SchedulingService {
     return expireWaitlistOffers(this.database, this.#clock.now());
   }
 
-  acceptWaitlistOffer(input: { offerId: string; claimCode: string }, trustedCallerPhone: unknown): AcceptedOffer {
+  acceptWaitlistOffer(input: { offerId: string; claimCode: string; command?: 'YES' | 'MOVE' }, trustedCallerPhone: unknown): AcceptedOffer {
     return acceptWaitlistOffer(this.database, {
       ...input,
       callerPhone: trustedCallerPhone,

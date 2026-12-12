@@ -65,4 +65,4 @@ Keep the same demo number reachable throughout the judging window **Feb 4–16, 
 - [ ] Demo video is 2:45 target and strictly under 3:00; it starts on a live call, not a title slide.
 - [ ] Final Git review uses `git status --short --untracked-files=all` and `git diff --check`; no `.env`, secrets, database, WAL/SHM, recordings, or unrelated artifacts are staged.
 - [ ] Confirm `ENABLE_BILINGUAL_TAMIL=false` for judging unless provider verification was completed.
-- [ ] Confirm the live demo number and account are available through Feb 16, 2027, or state clearly that the video uses the local mock.
+- [ ] Confirm the live demo number and account are available through Feb 16, 2027, and verify the judging window against the [official rules](https://twilio.devpost.com/rules). A local mock is not live judge access.
