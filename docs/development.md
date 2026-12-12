@@ -67,3 +67,17 @@ On the normal application server, set `DASHBOARD_PASSWORD` to a strong random se
 Run `npm ci` with Node 22. If you have no `.env`, copy `.env.example` to `.env` once. Edit it privately: set `AGENT_MODE=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL` (the exact ID of a streaming model supporting function calls from your Google AI Studio project). Keep `SMS_MODE=mock`. Do not paste your key into chat, source files, logs or screenshots. No OpenAI key is needed.
 
 Run `npm run check:model` to send one synthetic availability query to the configured AI. This uses model quota but does not start Twilio, access the schedule, or send SMS. Expect `gemini returned check_slots` and a timing. An error may indicate a model/permission issue, quota limit or unsupported tool request. The server does not switch to a different provider on errors. For the interactive mock preview use `npm run preview`; the preview never sends prompts to Gemini. Use only fictional details for API testing.
+
+## Two-phone judge rehearsal
+
+Run `npm run judge` from the project root and open port 3200. Phone A books tomorrow and confirms. Phone B joins the waitlist and confirms SMS consent. A cancels and confirms. Enter the exact `YES <code>` shown on B, first on A to check rejection and then on B to recover the opening. Repeat it to check replay rejection. Each browser connection has a fresh in-memory schedule for up to 20 minutes or 80 actions. Refresh to start over.
+
+This exercises the orchestration, SQLite scheduling, outbox and sender-bound claim logic. It uses a rule-based agent and in-memory SMS, not the public webhook, Gemini, carrier delivery or telephone audio. Optional browser speech may be processed online. Use fictional details only. For the actual two-phone test see [live verification](launch.md#3-record-evidence-before-releasing).
+
+### Optional: use Gemini from your laptop, without Twilio
+
+1. Open the extracted project folder containing `package.json` in VS Code. In **Terminal → New Terminal**, run `node -v` (use Node 22) and `npm ci`.
+2. Run `npm run judge` first. Open `http://localhost:3200` on that laptop. This defaults to mock AI even with API keys configured. Stop with Ctrl+C.
+3. Create a private `.env` beside `package.json` (not `.env.txt`). Set `AGENT_MODE=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL` to the exact model ID from your project. Choose a streaming model with function calling. Keep `SMS_MODE=mock`. Never commit or share `.env`.
+4. Check your quota and billing settings. `npm run check:model` makes one model request. `npm run judge:gemini` starts the optional Gemini rehearsal. Reopen `http://localhost:3200` and verify **Gemini enabled**. Model requests send text to Google and may incur charges. There are at most 30 requests per server process across all tabs; a single turn can make multiple requests. This is not a billing cap. No fallback model is used.
+5. Follow the two-phone steps above. Gemini may ask follow-up questions. Phones, SMS and browser voice are still simulations; this does not test Twilio. Do not tunnel, proxy or publicly host this laptop-only command. Stop with Ctrl+C.
