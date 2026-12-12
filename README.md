@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/68cf41308d6b4d7127410d6bf5bde132cc347746.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
+  <a href="https://github.com/RANJITHROSAN17/ClinicLoop/archive/da0554db1b271f89c60d1123e79bdcfef1e71c09.zip"><strong>↓ Download ClinicLoop for laptop (ZIP)</strong></a> &nbsp;·&nbsp; <a href="#windows-quick-start">Windows setup</a>
 </p>
 
 <p align="center">
@@ -56,7 +56,7 @@ To test a correction, choose **Try your own request** and type `Book a follow-up
 
 ### Windows quick start
 
-1. [Download the two-phone rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/68cf41308d6b4d7127410d6bf5bde132cc347746.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
+1. [Download the two-phone rehearsal ZIP](https://github.com/RANJITHROSAN17/ClinicLoop/archive/da0554db1b271f89c60d1123e79bdcfef1e71c09.zip) and select **Extract All** in File Explorer. This is a pinned source snapshot, not an installer.
 2. Install Node.js 22. Open the extracted folder containing `package.json` in VS Code and select **Terminal → New Terminal**.
 3. In PowerShell, run:
 
