@@ -3,15 +3,15 @@ const launch = document.getElementById('launch');
 launch.onclick = async () => {
   launch.disabled = true;
   try {
-    const response = await fetch('dashboard/index.html?v=ebe1232929d4');
+    const response = await fetch('dashboard/index.html?v=7722e91db702');
     if (!response.ok) throw new Error();
     const template = new DOMParser().parseFromString(await response.text(), 'text/html');
     if (!template.getElementById('demo')) throw new Error();
     const css = document.createElement('link');
     css.rel = 'stylesheet';
-    css.href = 'dashboard/style.css?v=f0567665d234';
+    css.href = 'dashboard/style.css?v=91307a05e51f';
     const script = document.createElement('script');
-    script.src = 'dashboard/app.js?v=924634b31bbc';
+    script.src = 'dashboard/app.js?v=9f0c4d5f03d5';
     css.onload = () => {
       document.getElementById('preview-style').remove();
       document.body.replaceChildren(...template.body.children);

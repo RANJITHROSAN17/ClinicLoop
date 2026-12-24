@@ -24,7 +24,7 @@ function createPagesDemo() {
   }));
   const events = [];
   const rehearsal = { question: '', answer: '', canClaim: false };
-  const state = { zone, clinic: 'Tambaram Care Clinic', slots, queue, events, recovered: 0, rehearsal };
+  const state = { zone, clinic: 'Tambaram Care Clinic', slots, queue, events, recovered: 0, rehearsal, notice: '' };
   const event = (kind, detail, ending) => {
     events.unshift({ kind, detail, ending, at: new Date().toISOString() });
     events.length = Math.min(events.length, 40);
@@ -32,6 +32,30 @@ function createPagesDemo() {
   for (const slot of slots) if (slot.ending) event('appointment', 'booked', slot.ending);
   let offer, proposal;
   const view = () => ({ ...state, now: new Date().toISOString() });
+  function deskCancel(atIso) {
+    const slot = slots.find((s) => s.at === atIso && s.status === 'booked');
+    if (!slot) {
+      state.notice = 'That appointment is no longer booked.';
+      return;
+    }
+    const ending = slot.ending;
+    event('appointment', 'cancelled', ending);
+    release(slot);
+    state.notice = offer
+      ? `Cancelled •••${ending}’s visit. The opening is held for •••${offer.person.ending} — simulated SMS sent.`
+      : `Cancelled •••${ending}’s visit. No eligible caller is waiting, so the time is open again.`;
+  }
+  function deskOffer(atIso) {
+    const slot = slots.find((s) => s.at === atIso && s.status === 'available');
+    if (!slot) {
+      state.notice = 'That time is no longer open.';
+      return;
+    }
+    release(slot);
+    state.notice = offer
+      ? `Opening offered to •••${offer.person.ending} — held for 15 minutes, simulated SMS sent.`
+      : 'No eligible waitlisted caller matches this time yet.';
+  }
   const describe = (slot) =>
     slot.type.replaceAll('_', ' ') +
     ' on ' +
@@ -123,7 +147,15 @@ function createPagesDemo() {
     view,
     expire,
     turn(payload) {
-      if (!expire()) rehearsal.answer = respond(payload);
+      if (!expire()) {
+        if (payload.action === 'deskCancel') deskCancel(payload.at);
+        else if (payload.action === 'deskOffer') deskOffer(payload.at);
+        else {
+          state.notice = '';
+          rehearsal.answer = respond(payload);
+          if (payload.action === 'claim') state.notice = rehearsal.answer;
+        }
+      }
       return view();
     },
   };

@@ -42,6 +42,7 @@
         <div class="actions"><span id="mode"></span><button id="demo" hidden>Simulate call</button></div>
       </div>
       <div role="alert" id="error" hidden>Unable to refresh. Showing the last available schedule.</div>
+      <div id="attention" aria-live="polite" hidden></div>
       <div id="metrics"></div>
       <div class="layout">
         <section id="schedule" class="panel">
@@ -53,6 +54,11 @@
               <option>Available</option>
               <option>Held</option>
             </select>
+          </div>
+          <div class="legend" aria-label="What each status means">
+            <span class="badge booked">Booked</span> confirmed visit
+            <span class="badge held">Held</span> offered to the waitlist
+            <span class="badge available">Available</span> open for booking
           </div>
           <div id="dates"></div>
           <div id="rows"></div>

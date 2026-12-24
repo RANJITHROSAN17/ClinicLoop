@@ -63,7 +63,7 @@ function render() {
   if (!data) return;
   const tab = page(),
     demo = data.rehearsal;
-  const step = !demo?.answer ? 0 : demo.pending ? 1 : demo.canClaim ? 2 : 3;
+  const step = demo?.pending ? 1 : demo?.canClaim ? 2 : !demo?.answer ? 0 : 3;
   const actions = [
     'Start guided call',
     demo?.pending === 'cancel' ? 'Confirm cancellation' : 'Confirm change',
@@ -93,6 +93,16 @@ function render() {
         `<div class="metric">${box(key, color)}<div><small>${name}</small><b>${count}</b></div></div>`,
     )
     .join('');
+  const held = slots.filter((s) => s.status === 'held');
+  const offeredNow = queue.filter((q) => q.status === 'offered');
+  const notices = [];
+  if (view.notice) notices.push(`<div class="desk-note">${escapeText(view.notice)}</div>`);
+  for (const s of held)
+    notices.push(
+      `<div class="desk-hold">Opening at ${time(s.at)} is held for ${offeredNow.length ? '••• ' + escapeText(offeredNow[0].ending) : 'a waitlisted caller'}${s.expires ? ` — <b data-until="${s.expires}"></b>` : ''}</div>`,
+    );
+  $('attention').innerHTML = notices.join('');
+  $('attention').hidden = !notices.length;
   document.querySelector('.layout').classList.toggle('single', tab !== 'overview');
   $('schedule').hidden = tab !== 'overview';
   $('waitlist').hidden = tab !== 'waitlist';
@@ -115,12 +125,20 @@ function render() {
     arrow('next', offset + 7 >= days.length);
   const filter = $('filter').value.toLowerCase();
   const rows = slots.filter((s) => day(s.at) === selected && (!filter || s.status === filter));
+  const deskAction = (s) => {
+    if (!window.pagesDemo) return '';
+    if (s.status === 'booked')
+      return `<button type="button" class="row-action danger" data-desk-cancel="${s.at}">Cancel visit</button>`;
+    if (s.status === 'available')
+      return `<button type="button" class="row-action" data-desk-offer="${s.at}">Offer to waitlist</button>`;
+    return '';
+  };
   $('rows').innerHTML =
     `<div class="row heading"><span>Time</span><span>Appointment</span><span class="ending">Caller</span><span>Status</span></div>` +
     (rows
       .map(
         (s) =>
-          `<div class="row ${step && (s.status === 'held' || s.ending === '006' || (view.recovered && s.ending === '007')) ? 'highlight' : ''}"><span>${time(s.at)}</span>${service(s.type)}${masked(s.ending)}<div>${badge(s.status)}${s.expires ? `<em data-until="${s.expires}"></em>` : ''}</div></div>`,
+          `<div class="row ${step && (s.status === 'held' || s.ending === '006' || (view.recovered && s.ending === '007')) ? 'highlight' : ''}"><span>${time(s.at)}</span>${service(s.type)}${masked(s.ending)}<div>${badge(s.status)}${s.expires ? `<em data-until="${s.expires}"></em>` : ''}${deskAction(s)}</div></div>`,
       )
       .join('') || '<div class="empty">No matching appointments.</div>');
   $('summary').textContent = `${selected || 'No upcoming dates'} · ${rows.length} slots · ${data.zone}`;
@@ -240,7 +258,7 @@ function showReply(snapshot, payload) {
   data = snapshot;
   busy = false;
   render();
-  if ($('aloud').checked && window.speechSynthesis && payload.action !== 'interrupt') {
+  if ($('aloud').checked && window.speechSynthesis && payload.action !== 'interrupt' && !String(payload.action).startsWith('desk')) {
     const utterance = new SpeechSynthesisUtterance(data.rehearsal.answer);
     utterance.lang = 'en-IN';
     speechSynthesis.speak(utterance);
@@ -248,9 +266,9 @@ function showReply(snapshot, payload) {
 }
 function advance() {
   const demo = data.rehearsal;
-  if (!demo.answer) practice({ text: 'Cancel my appointment.' });
-  else if (demo.pending) practice({ text: 'Yes.' });
+  if (demo.pending) practice({ text: 'Yes.' });
   else if (demo.canClaim) practice({ action: 'claim' });
+  else if (!demo.answer) practice({ text: 'Cancel my appointment.' });
   else resetPractice();
 }
 $('demo').onclick = advance;
@@ -313,6 +331,12 @@ $('dates').onclick = (e) => {
     selected = [...new Set(slots.map((s) => day(s.at)))][offset];
   }
   render();
+};
+$('rows').onclick = (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || !window.pagesDemo) return;
+  if (btn.dataset.deskCancel) practice({ action: 'deskCancel', at: btn.dataset.deskCancel });
+  else if (btn.dataset.deskOffer) practice({ action: 'deskOffer', at: btn.dataset.deskOffer });
 };
 window.addEventListener('hashchange', () => {
   render();

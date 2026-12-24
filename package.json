@@ -22,6 +22,7 @@
     "start:prod": "node dist/server/http.js",
     "preflight": "tsx src/cli/preflight.ts",
     "verify": "npm run typecheck && npm run build && npm test && npm audit --omit=dev",
+    "verify:twilio": "npm run build && node scripts/verify-twilio.mjs",
     "check:model": "tsx src/cli/preflight.ts --model-only",
     "judge": "tsx src/simulator/judge-server.ts",
     "judge:gemini": "tsx src/simulator/judge-server.ts --gemini"

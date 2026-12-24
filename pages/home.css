@@ -1184,3 +1184,16 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* Guided time picker highlight */
+.picker {
+  transition:
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+.picker.attention {
+  border-color: var(--teal);
+  box-shadow:
+    0 0 0 4px rgba(18, 160, 140, 0.25),
+    var(--shadow);
+}

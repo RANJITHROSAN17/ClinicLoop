@@ -59,6 +59,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!again || !again.textContent.startsWith('Book again')) errors.push('rebook button missing after cancel');
   else if ((again.click(), d.getElementById('type').value) !== 'general_consultation')
     errors.push('rebook did not preselect the visit type');
+  // Move visit: rebook first, then the guided flow gives visible feedback and completes the move
+  {
+    const clickChoice = (label) => {
+      const b = [...d.querySelectorAll('#choices button')].find((x) => x.textContent === label);
+      b && b.click();
+    };
+    // rebook via the picker (Book again preselected the type)
+    d.querySelector('#times button').click(); await wait(30);
+    clickChoice('Yes, confirm'); await wait(30);
+    if (d.getElementById('badge').textContent !== 'Booked') errors.push('rebook did not complete');
+    clickChoice('Move visit'); await wait(30);
+    if (!d.getElementById('log').textContent.includes('Pick a new time under'))
+      errors.push('Move visit gives no guidance');
+    if (!d.querySelector('.picker.attention')) errors.push('Move visit does not highlight the picker');
+    const t = [...d.querySelectorAll('#times button')][0];
+    if (!t) errors.push('no time buttons for move');
+    else {
+      t.click(); await wait(30);
+      clickChoice('Yes, confirm'); await wait(30);
+      if (d.getElementById('badge').textContent !== 'Booked') errors.push('move did not complete');
+    }
+  }
   // Twilio showcase is present; live-call CTA stays hidden without the clinic server
   if (!d.getElementById('twilio')) errors.push('Twilio section missing');
   if (!d.getElementById('callCta')?.hidden) errors.push('call CTA should be hidden without the server');
