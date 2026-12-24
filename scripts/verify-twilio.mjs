@@ -5,6 +5,7 @@
 //
 // Usage: npm run build && node scripts/verify-twilio.mjs
 import { spawn } from 'node:child_process';
+import { request } from 'node:http';
 import { createHmac, randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
 
@@ -63,6 +64,8 @@ const server = spawn('node', ['dist/server/http.js'], {
     AGENT_MODE: 'mock',
     SMS_MODE: 'mock',
     DASHBOARD_PASSWORD: PASS,
+    BROWSER_CALL_PASSWORD: '',
+    DEMO_CALLERS: '',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -110,6 +113,96 @@ try {
 
   const call = await fetch(BASE + '/call/');
   check('browser call is off unless configured (404)', call.status === 404, String(call.status));
+
+
+  // Second instance: the configured browser-call path judges will use.
+  console.log('\nBrowser-call judge access (Basic auth + token gating):');
+  const PORT2 = 3312;
+  const BASE2 = 'http://127.0.0.1:' + PORT2;
+  const DB2 = '/tmp/clinicloop-verify-call.db';
+  const CALLPASS = 'verify-browser-secret-1234';
+  rmSync(DB2, { force: true });
+  await new Promise((resolve, reject) => {
+    const seed2 = spawn('node', ['dist/db/seed.js', '--slots-only'], {
+      env: { ...process.env, DATABASE_PATH: DB2, SMS_MODE: 'mock' },
+      stdio: 'ignore',
+    });
+    seed2.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('seed2 failed'))));
+  });
+  const server2 = spawn('node', ['dist/server/http.js'], {
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      PORT: String(PORT2),
+      DATABASE_PATH: DB2,
+      TWILIO_AUTH_TOKEN: TOKEN,
+      TWILIO_PUBLIC_BASE_URL: PUBLIC + '/',
+      SKIP_TWILIO_SIGNATURE: 'false',
+      AGENT_MODE: 'mock',
+      SMS_MODE: 'mock',
+      DASHBOARD_PASSWORD: PASS,
+      DEMO_CALLERS: '',
+      BROWSER_CALL_PASSWORD: CALLPASS,
+      TWILIO_ACCOUNT_SID: 'AC' + '0'.repeat(32),
+      TWILIO_API_KEY_SID: 'SK' + '1'.repeat(32),
+      TWILIO_API_KEY_SECRET: 'verify-api-secret',
+      TWILIO_TWIML_APP_SID: 'AP' + '2'.repeat(32),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let server2Log = '';
+  server2.stdout.on('data', (d) => (server2Log += d));
+  server2.stderr.on('data', (d) => (server2Log += d));
+  const callAuth = (pw) => 'Basic ' + Buffer.from('judge:' + pw).toString('base64');
+  const postToken = (headers) =>
+    new Promise((resolve, reject) => {
+      const req = request(
+        { host: '127.0.0.1', port: PORT2, path: '/call/token', method: 'POST', headers },
+        (res) => {
+          let body = '';
+          res.on('data', (c) => (body += c));
+          res.on('end', () => resolve({ status: res.statusCode, body }));
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+  try {
+    let up = false;
+    for (let i = 0; i < 50 && !up; i++) {
+      try {
+        up = (await fetch(BASE2 + '/healthz')).ok;
+      } catch {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+    if (!up) throw new Error('browser-call instance did not start');
+    const noCreds = await fetch(BASE2 + '/call/');
+    check('browser call page requires the judge password (401)', noCreds.status === 401, String(noCreds.status));
+    const wrong = await fetch(BASE2 + '/call/', { headers: { authorization: callAuth('wrong-password-12345') } });
+    check('browser call page rejects a wrong password (401)', wrong.status === 401, String(wrong.status));
+    const page = await fetch(BASE2 + '/call/', { headers: { authorization: callAuth(CALLPASS) } });
+    const pageText = await page.text();
+    check('browser call page opens for the authenticated judge (200)', page.status === 200 && pageText.includes('Voice consultation line'), page.status + ' ' + pageText.slice(0, 80));
+    const tokNoCreds = await postToken({ 'x-clinicloop-call': 'start', origin: PUBLIC });
+    check('call token requires the judge password (401)', tokNoCreds.status === 401, String(tokNoCreds.status));
+    const tokNoHeader = await postToken({ authorization: callAuth(CALLPASS), origin: PUBLIC });
+    check('call token requires the app header (403 without)', tokNoHeader.status === 403, String(tokNoHeader.status));
+    const tok = await postToken({ authorization: callAuth(CALLPASS), 'x-clinicloop-call': 'start', origin: PUBLIC });
+    let tokOk = false;
+    try {
+      tokOk = tok.status === 200 && JSON.parse(tok.body).token.split('.').length === 3;
+    } catch {
+      tokOk = false;
+    }
+    check('call token mints a Voice grant for the judge page (200)', tokOk, tok.status + ' ' + tok.body.slice(0, 120));
+  } catch (error) {
+    check('browser-call verification completes', false, String(error));
+    console.error('\nBrowser-call server log:\n' + server2Log.slice(-2000));
+  } finally {
+    server2.kill('SIGTERM');
+    rmSync(DB2, { force: true });
+  }
 
   console.log(failures.length ? '\nFAILURES: ' + failures.join(', ') : '\nAll Twilio integration checks passed.');
 } finally {

@@ -39,6 +39,21 @@ docker compose -p clinicloop-live ps
 
 Create a **dedicated** TwiML App pointing exclusively to this service's POST `/voice`, with no fallback dialing or code honoring a user-supplied destination. Set `SMS_MODE=mock`, clear `DEMO_CALLERS`, and set `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` and a strong `BROWSER_CALL_PASSWORD` different from the dashboard secret. Keep all normal voice secrets and signed HTTPS. Open `/call/` as `judge` and allow microphone access. The SDK obtains a short-lived grant, not the API secret. The server assigns a new synthetic caller identity per token; book and cancel in the same session. These calls incur charges. Test with the actual browser and Twilio account before sharing. The PSTN number is the preferred submission access method.
 
+### Judge access for the Devpost field (dial-in number and/or browser call)
+
+One deployment cannot offer both live SMS and browser calling (the server enforces this), so pick a profile — Devpost accepts either access path:
+
+| Profile | Key env | What judges get |
+|---|---|---|
+| Dial-in | `JUDGE_DIAL_IN_NUMBER=+...`, `SMS_MODE=twilio`, `TWILIO_FROM_NUMBER` = the same number | The number to call; voice + real SMS offers |
+| Browser | `SMS_MODE=mock`, `BROWSER_CALL_PASSWORD` (16+ chars, different from the dashboard), `TWILIO_API_KEY_SID`/`TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` | The `/call/` link + `judge` credentials; voice only, SMS simulated |
+
+1. Twilio console — dial-in profile: point the number's **Voice** webhook to POST `https://YOUR_HOST/voice` and its **Messaging** webhook to POST `https://YOUR_HOST/sms/inbound`. Browser profile: create a dedicated TwiML App whose Voice URL is POST `https://YOUR_HOST/voice`, with no fallback URL.
+2. Set the profile env (see `.env.example`), seed, and start the service.
+3. Run `npm run preflight -- --providers` on the deployed machine — it verifies `/healthz` and that the Twilio number/TwiML App webhooks match this origin.
+4. Run `npm run judge-access -- --check` to validate the judge-access config (it never prints the password), then `npm run judge-access` to print the exact paste-ready text for Devpost's private phone/trigger field. Paste that output only into the private field — never commit it. To offer both paths, run it once per deployment and combine the lines.
+5. Before submitting: clear `DEMO_CALLERS` (an allowlist rejects judges calling from unlisted numbers), confirm `SMS_MODE` matches the profile, keep the number and backend funded and running through judging, and rotate `BROWSER_CALL_PASSWORD` after the event.
+
 ### Tamil (optional, not enabled by default)
 
 Use **only** after confirming the exact Relay STT provider, TTS provider and voice for each of `ta-IN` and `en-IN` with the account. Set all six `TAMIL_*` and `INDIAN_ENGLISH_*` settings, `ENABLE_BILINGUAL_TAMIL=true` and `CONVERSATION_RELAY_BILINGUAL_VERIFIED=true`. The initial greeting is English. Press 2 for Tamil, 1 for Indian English. Switching invalidates pending actions. Check pronunciation, both confirmation and refusal, and fallback errors with a Tamil speaker. Some operational errors and SMS remain English. Disable the flags if not verified. Gnani is not on this Relay path: using it as a speech provider would require a separately validated streaming adapter, codec and interruption tests. Do not put Gnani credentials into Twilio settings.
