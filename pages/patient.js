@@ -8,11 +8,17 @@ let voice = false,
   state,
   day = 0,
   visit,
-  waiting;
+  waiting,
+  lastType;
 if (window.nodeRoom) {
   $('chain').href = '/?chain=1';
   $('launch').href = '/staff.html';
   for (const id of ['launch2', 'launch3']) if ($(id)) $(id).href = '/staff.html';
+  // The live Twilio browser call is served by the clinic server only.
+  if ($('callCta')) {
+    $('callCta').hidden = false;
+    $('callNote').hidden = true;
+  }
 }
 const clock = (slot, opts = { hour: 'numeric', minute: '2-digit' }) =>
   new Date(slot.at).toLocaleString('en-US', { timeZone: state.zone, ...opts });
@@ -110,6 +116,7 @@ function render() {
       $('visit').append(row);
     }
     $('type').value = visit.type;
+    lastType = visit.type;
     button('manage', 'Reschedule', () => {
       $('days').scrollIntoView({ block: 'center' });
       $('days').firstChild.focus();
@@ -118,7 +125,15 @@ function render() {
       send('Cancel my appointment.');
       focusChat();
     });
-  } else $('visit').textContent = 'Your confirmed appointment will appear here.';
+  } else {
+    $('visit').textContent = 'Your confirmed appointment will appear here.';
+    const again = lastType && $('type').querySelector(`[value="${lastType}"]`).textContent;
+    button('manage', again ? 'Book again · ' + again : 'Book a visit', () => {
+      if (lastType) $('type').value = lastType;
+      $('type').scrollIntoView({ block: 'center' });
+      $('days').firstChild?.focus();
+    });
+  }
   if (waiting) {
     if (offered) {
       const held = state.slots.find((s) => s.status === 'held');

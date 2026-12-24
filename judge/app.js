@@ -1,5 +1,8 @@
 const $ = (id) => document.getElementById(id);
-if (window.nodeRoom) $('patient').href = '/patient';
+if (window.nodeRoom) {
+  $('patient').href = '/patient';
+  $('callLink').hidden = false;
+}
 const chain = new URLSearchParams(location.search).get('chain') === '1';
 const names = { '006': 'A', '007': 'B', '008': 'C' };
 if (chain) {

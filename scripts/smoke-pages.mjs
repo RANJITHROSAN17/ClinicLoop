@@ -12,6 +12,7 @@ function load(htmlPath, scriptPaths, { url = 'https://example.test/ClinicLoop/' 
   const html = readFileSync(htmlPath, 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
   for (const p of scriptPaths) window.eval(readFileSync(p, 'utf8'));
   return dom;
 }
@@ -53,7 +54,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!yes3) errors.push('no Yes button for waitlist'); else yes3.click();
   await wait(50);
   if (d.getElementById('badge').textContent !== 'Waitlisted') errors.push('badge after waitlist: ' + d.getElementById('badge').textContent);
-  console.log('index.html:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (book, cancel, waitlist flows work)');
+  // rebook: after cancelling, a one-tap "Book again" appears and preselects the same visit type
+  const again = d.querySelector('#manage button');
+  if (!again || !again.textContent.startsWith('Book again')) errors.push('rebook button missing after cancel');
+  else if ((again.click(), d.getElementById('type').value) !== 'general_consultation')
+    errors.push('rebook did not preselect the visit type');
+  // Twilio showcase is present; live-call CTA stays hidden without the clinic server
+  if (!d.getElementById('twilio')) errors.push('Twilio section missing');
+  if (!d.getElementById('callCta')?.hidden) errors.push('call CTA should be hidden without the server');
+  console.log('index.html:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (book, cancel, rebook, waitlist flows + Twilio section)');
   if (errors.length) process.exitCode = 1;
 }
 
@@ -72,6 +81,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const html = readFileSync('index.html', 'utf8');
   const dom = new JSDOM(html, { url: 'https://example.test/ClinicLoop/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
+  w.HTMLElement.prototype.scrollIntoView = () => {};
   w.eval(readFileSync('pages/room.js', 'utf8'));
   // Wrap the room factory to inject a realistic offered state (what a live server sends
   // when another caller cancels and this waitlisted caller receives the SMS offer).

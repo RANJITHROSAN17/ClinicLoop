@@ -3,7 +3,7 @@ const launch = document.getElementById('launch');
 launch.onclick = async () => {
   launch.disabled = true;
   try {
-    const response = await fetch('dashboard/index.html?v=0e70a01bfda6');
+    const response = await fetch('dashboard/index.html?v=ebe1232929d4');
     if (!response.ok) throw new Error();
     const template = new DOMParser().parseFromString(await response.text(), 'text/html');
     if (!template.getElementById('demo')) throw new Error();
@@ -11,7 +11,7 @@ launch.onclick = async () => {
     css.rel = 'stylesheet';
     css.href = 'dashboard/style.css?v=f0567665d234';
     const script = document.createElement('script');
-    script.src = 'dashboard/app.js?v=2e9e4b1fbd87';
+    script.src = 'dashboard/app.js?v=924634b31bbc';
     css.onload = () => {
       document.getElementById('preview-style').remove();
       document.body.replaceChildren(...template.body.children);

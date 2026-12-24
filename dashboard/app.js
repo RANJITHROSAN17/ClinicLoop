@@ -54,10 +54,8 @@ const fmt = (date, options) => new Date(date).toLocaleString('en-US', { timeZone
 const time = (date) => fmt(date, { hour: 'numeric', minute: '2-digit' });
 const day = (date) => fmt(date, { month: 'short', day: 'numeric', year: 'numeric' });
 const tabs = {
-  overview: 'Clinic overview',
-  schedule: 'Schedule',
+  overview: 'Today at the clinic',
   waitlist: 'Waitlist',
-  activity: 'Activity',
 };
 const page = () => (Object.hasOwn(tabs, location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 
@@ -79,7 +77,9 @@ function render() {
   $('clinic').innerHTML = box('clinic') + escapeText(data.clinic);
   $('meta').innerHTML =
     icon('calendar') + fmt(view.now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  $('mode').textContent = demo ? 'Guided tour' : `AI: ${data.agent} · SMS: ${data.sms}`;
+  $('mode').textContent = demo
+    ? 'Guided tour'
+    : `${data.agent === 'mock' ? 'Rule-based agent' : 'AI: ' + data.agent} · SMS: ${data.sms === 'twilio' ? 'Live · Twilio' : 'Simulated'}`;
   $('demo').hidden = !demo;
   $('demo').innerHTML = icon(step === 0 ? 'phone' : step === 2 ? 'sms' : 'recovery') + actions[step];
   $('metrics').innerHTML = [
@@ -94,11 +94,10 @@ function render() {
     )
     .join('');
   document.querySelector('.layout').classList.toggle('single', tab !== 'overview');
-  $('schedule').hidden = !['overview', 'schedule'].includes(tab);
+  $('schedule').hidden = tab !== 'overview';
   $('waitlist').hidden = tab !== 'waitlist';
   document.querySelector('.voice').hidden = tab !== 'overview';
-  $('activity').hidden = !['overview', 'activity'].includes(tab);
-  document.querySelector('#activity a').hidden = tab === 'activity';
+  $('activity').hidden = tab !== 'overview';
   const days = [...new Set(slots.map((s) => day(s.at)))];
   if (!days.includes(selected)) selected = days[0];
   offset = Math.max(0, Math.floor(days.indexOf(selected) / 7) * 7);

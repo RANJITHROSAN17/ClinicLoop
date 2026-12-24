@@ -96,7 +96,7 @@ export function handleConversationRelayConnection(
     }, 4_000).unref();
   };
   const lifetime = setTimeout(
-    () => finish('This demo call has reached its time limit. Goodbye.'),
+    () => finish('This call has reached its time limit. Goodbye.'),
     limits.seconds * 1000,
   );
   const listen = () => {
@@ -123,7 +123,7 @@ export function handleConversationRelayConnection(
 
   const runTurn = (text: string): void => {
     if (!session) return;
-    if (++turns > limits.turns) return finish('That is all the turns for this demo call. Goodbye.');
+    if (++turns > limits.turns) return finish('That is all the turns for this call. Goodbye.');
     if (/^(goodbye|bye|hang up|end (the )?call)[.! ]*$/i.test(text.trim()))
       return finish('Thank you for calling. Goodbye.');
     clearTimeout(idle);
@@ -218,7 +218,7 @@ export function handleConversationRelayConnection(
         console.warn('Could not check the call budget.');
       }
       if (!allowed) {
-        return finish('This demo is not available for this caller right now. Goodbye.');
+        return finish('This line is not available for this caller right now. Goodbye.');
       }
       listen();
       session = new CallSession({
@@ -278,7 +278,7 @@ export function handleConversationRelayConnection(
       }
       if (digit === '0') {
         const turn = session.beginTurn();
-        const response = `I cannot transfer this demo call. Please contact ${CLINIC_NAME} staff directly.`;
+        const response = `I cannot transfer this call. Please contact ${CLINIC_NAME} staff directly.`;
         session.queueResponse(turn.id, response);
         const queued = session.takeResponse(turn.id);
         if (queued) sendText(socket, queued);
