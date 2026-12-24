@@ -8,15 +8,58 @@
 |---|---|
 | **Project name** (47/60 chars) | `ClinicLoop — Every Cancellation Finds a Patient` |
 | **Elevator pitch** (196/200 chars) | `A voice AI receptionist for small clinics, built on Twilio. Patients book, move or cancel by phone — every cancelled slot is recovered by SMS to the right waitlisted patient. No app, no phone tag.` |
-| **Thumbnail** (3:2, 1500×1000, 378 KB) | Upload [`assets/devpost-thumbnail.png`](assets/devpost-thumbnail.png) |
+| **Thumbnail** (3:2, 1500×1000, 121 KB) | Upload [`assets/devpost-thumbnail.jpg`](assets/devpost-thumbnail.jpg) — use the JPEG; Devpost can reject PNGs whose downloaded copy lost its extension |
 | **Built with tags** | `twilio` `conversationrelay` `twilio-voice-sdk` `programmable-messaging` `gemini` `typescript` `node.js` `express` `sqlite` `websocket` |
 | **Try it links** | Site `https://ranjithrosan17.github.io/ClinicLoop/` · Judge guide `https://ranjithrosan17.github.io/ClinicLoop/judges.html` · Live walkthrough `https://ranjithrosan17.github.io/ClinicLoop/judge/` |
 | **Testing access** (private field) | Paste the “Judge testing access” block from [submission.md](submission.md#judge-testing-access--fill-in-privately-in-devpost) **after** filling in the tested phone number and the /call/ link with its Basic-auth credentials. |
-| **Video** | Public YouTube URL of the <3:00 edit recorded per [demo-script.md](demo-script.md). |
+| **Video** | Public YouTube URL of the <3:00 edit recorded per [demo-script.md](demo-script.md) — real call audio in the first 10–15 seconds, public visibility (private/unlisted are rejected), only the first 3 minutes are reviewed. The field is required to *submit*, but you can Save & continue now and paste the URL later. |
+| **Image gallery** (up to 15, 3:2, ≤5 MB each) | Upload in this order: [`assets/gallery-1-staff-console.jpg`](assets/gallery-1-staff-console.jpg) (staff console, offer held) → [`assets/gallery-2-patient-visit.jpg`](assets/gallery-2-patient-visit.jpg) (patient booking + visit card) → [`assets/devpost-thumbnail.jpg`](assets/devpost-thumbnail.jpg) (brand artwork). All are exact 1500×1000 JPEGs. |
 
 **Short pitch:** A shift changes. One caller cancels by voice, a second patient moves their visit earlier, and a third takes the freed time. ClinicLoop connects them — over a phone call and a text message, with no app and no account.
 
 **Try it now:** [Product site](https://ranjithrosan17.github.io/ClinicLoop/) · [Judge guide](https://ranjithrosan17.github.io/ClinicLoop/judges.html) · [Live in-browser recovery walkthrough](https://ranjithrosan17.github.io/ClinicLoop/judge/) · MIT-licensed source: [github.com/RANJITHROSAN17/ClinicLoop](https://github.com/RANJITHROSAN17/ClinicLoop)
+
+## Project Story — paste into Devpost "About the project"
+
+```markdown
+## Inspiration
+
+Every day, small clinics lose care capacity to a simple failure: someone cancels, the slot sits empty, and a waitlisted patient who could have used that time never hears about it. Front-desk staff are too busy to call down a waitlist, so the time is wasted and the other patient keeps waiting.
+
+Patients describe the modern booking experience just as consistently: you can't reschedule without starting over, you never know whether a booking actually went through, you get no visibility while you wait, and when the software fails there is no human to fall back on.
+
+ClinicLoop started from one question: what if a cancellation automatically became someone else's appointment — handled by a phone call and a single text message, with no app, no account, and no phone queue?
+
+## What it does
+
+ClinicLoop is a voice AI receptionist for small clinics. Callers book, move, or cancel appointments in plain words. The assistant reads back the exact action and local time, and nothing is written until the caller says a separate "yes" — if the caller interrupts mid-read-back, the pending action is discarded. "Repeat" replays the confirmation word for word, and a return call can ask "Am I still booked?" and get an answer from the live database, not from memory of the previous call.
+
+When a slot opens, the oldest eligible waitlisted patient gets a 15-minute hold and a one-time SMS offer. The reply is one word and a code: **YES** books the opening; **MOVE** brings a later visit earlier without double-booking, freeing the old time for the next patient; **PASS** skips just this opening without losing the place in line. Only a reply from the invited number, with the correct code, inside the window, can claim it — a forwarded code, a wrong sender, a late reply, or a simultaneous second claim can never create a duplicate booking. An unanswered offer rolls to the next eligible caller automatically. **One cancellation, two patients helped** — and the dashboard counts new bookings separately from earlier visits, so recovery is reported honestly, never inflated.
+
+Staff get a live console: the day's schedule, held offers with countdowns, an activity log — and the ability to search the waitlist and offer a specific opening to a specific caller. Patients get an immediate confirmation text, their live queue position ("you're #2 in line"), one-tap rescheduling, and a visible front-desk line as a human fallback.
+
+## How I built it
+
+- **Twilio ConversationRelay** answers the call: speech recognition, text-to-speech, and turn-taking stream over a signed WebSocket to my agent server. Interruptions are real-time — when a caller talks over the assistant, the pending action is invalidated server-side, not just stopped in audio.
+- **Twilio Programmable Messaging** carries the recovery loop: waitlist offers and confirmations go out through an idempotent outbox with leases and visible retries; `YES` / `MOVE` / `PASS` replies return to a signed inbound webhook, and delivery receipts are tracked through the signed status webhook. Every Twilio request is signature-validated.
+- **Twilio Voice SDK** powers a browser call page, so judges can place a real call to the same assistant from the hosted trigger link, with a short-lived token and rate limits.
+- Behind ConversationRelay, Gemini (with an OpenAI option) proposes actions through strict read tools. Deterministic TypeScript and SQLite own every write — ownership, availability, consent, confirmation, expiry, and the claim-code transaction. **The model cannot write to the database.**
+- The same engine powers the voice agent, the patient chat, the staff console, and the hosted walkthrough, so behavior is identical everywhere: 97 automated tests, plus `npm run verify:twilio`, which proves the Twilio wiring offline — 11/11 signed-webhook checks, including rejection of forged signatures.
+
+## Challenges I ran into
+
+- **Interruption is a safety problem, not an audio problem.** Stopping speech isn't enough: the server must also discard the pending proposal, because a caller who talks over the read-back may not have heard the time they were confirming.
+- **Fairness invariants.** Exactly one outstanding offer per slot; simultaneous claims must produce exactly one winner; an unanswered offer must roll forward with no inbound message at all. These are enforced in the transaction layer, not the prompt.
+- **Identical behavior without a server.** The static, no-server walkthrough judges can open instantly must mirror the live server engine exactly — same guards, same notices, same ordering.
+
+## What I learned
+
+Voice UX is a state-machine problem wearing a prompt's clothes. The hard parts aren't what the assistant says — they're when state changes, who is allowed to change it, and how the system recovers when a human simply doesn't reply. And trust is a feature: a confirmation text, a visible queue position, and a human phone number on the page did more for patient confidence than any model upgrade.
+
+## What's next
+
+Appointment reminder texts, booking for family members under staff guidance, more language packs (en-IN voice is already supported by configuration), calendar-of-record integrations, and — for production — identity verification, consent and privacy review, and retention controls. Tambaram Care Clinic is fictional; ClinicLoop is a scheduling system, never a medical service.
+```
 
 ## What does it do?
 
