@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 // because staff.html references it in turn.
 export function stalePages(write = false) {
   const stale: string[] = [];
-  for (const file of ['pages/start.js', 'index.html', 'judge/index.html', 'staff.html']) {
+  for (const file of ['pages/start.js', 'index.html', 'judge/index.html', 'judges.html', 'staff.html']) {
     const content = readFileSync(file, 'utf8');
     const references = file.endsWith('.html')
       ? /((?:src|href)=")([./\w-]+\.(?:css|js))(?:\?v=\w+)?(?=")/g
