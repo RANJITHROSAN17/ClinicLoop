@@ -93,6 +93,10 @@ function createBrowserRoom(chain = false, patient = false) {
       minutesEarlier += (Date.parse(original.at) - Date.parse(slot.at)) / 60000;
       release(original, id);
     } else recovered++;
+    messages.push({
+      phone: id,
+      body: (original ? 'Moved earlier: ' : 'Appointment confirmed: ') + describe(slot) + '. Tambaram Care Clinic.',
+    });
     return 'Confirmed: ' + describe(slot) + '.';
   }
   function respond(id, mode, text) {
@@ -136,6 +140,10 @@ function createBrowserRoom(chain = false, patient = false) {
       if (current) release(current, id);
       if (!prev.next) return 'Your appointment is cancelled. Thanks for letting us know.';
       assign(prev.next, id);
+      messages.push({
+        phone: id,
+        body: 'Appointment confirmed: ' + describe(prev.next) + '. Tambaram Care Clinic.',
+      });
       return 'Confirmed: ' + describe(prev.next) + '.';
     }
     function stage(action, details, next, type) {

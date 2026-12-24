@@ -56,6 +56,33 @@ function createPagesDemo() {
       ? `Opening offered to •••${offer.person.ending} — held for 15 minutes, simulated SMS sent.`
       : 'No eligible waitlisted caller matches this time yet.';
   }
+  function deskOfferTo(atIso, ending) {
+    // The front desk picks one waiting caller and one specific opening for them.
+    if (offer) {
+      state.notice = 'An offer is already held. Wait for an answer or for it to expire first.';
+      return;
+    }
+    const slot = slots.find((s) => s.at === atIso && s.status === 'available');
+    const person = queue.find((q) => q.ending === ending && q.status === 'waiting');
+    if (!slot) {
+      state.notice = 'That time is no longer open.';
+      return;
+    }
+    if (!person) {
+      state.notice = 'That waitlist entry is no longer waiting.';
+      return;
+    }
+    if (person.type !== slot.type) {
+      state.notice = `•••${ending} is waiting for a ${person.type.replaceAll('_', ' ')}. Choose a matching opening.`;
+      return;
+    }
+    Object.assign(slot, { status: 'held', expires: new Date(Date.now() + 900000).toISOString() });
+    person.status = 'offered';
+    offer = { slot, person };
+    rehearsal.canClaim = true;
+    event('waitlist_offer', 'simulated', person.ending);
+    state.notice = `Opening offered to •••${ending} — held for 15 minutes, simulated SMS sent.`;
+  }
   const describe = (slot) =>
     slot.type.replaceAll('_', ' ') +
     ' on ' +
@@ -150,6 +177,7 @@ function createPagesDemo() {
       if (!expire()) {
         if (payload.action === 'deskCancel') deskCancel(payload.at);
         else if (payload.action === 'deskOffer') deskOffer(payload.at);
+        else if (payload.action === 'deskOfferTo') deskOfferTo(payload.at, payload.ending);
         else {
           state.notice = '';
           rehearsal.answer = respond(payload);

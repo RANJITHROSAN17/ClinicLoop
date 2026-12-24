@@ -32,6 +32,8 @@ Behind ConversationRelay, Gemini (with an OpenAI option) chooses from strict rea
 
 Most voice bots answer questions. ClinicLoop completes **work**: a call ends with a committed schedule change, a released slot, an offer delivered, and a stranger booked into the time — two patients better off from one phone call. The safety design is the product, not a footnote: double confirmation before every write, sender-bound one-time codes, holds that expire and roll forward, idempotent messaging, and honest metrics. And the whole Twilio integration is verifiable offline in one command (`npm run verify:twilio`) with computed request signatures — including the rejection of forged ones.
 
+We also built against what patients actually complain about in clinic booking systems: being unable to reschedule without re-booking, never knowing whether the booking went through, no visibility while waiting, and no human fallback when the software fails them. Each is answered in the product — one-tap rescheduling by voice or chat, an immediate confirmation text, a live queue position for waitlisted patients, natural-language requests instead of rigid forms, and a front-desk line that is always visible. Staff get the other half: a live console that can search the waitlist and offer a specific opening to a specific caller, with every held slot and countdown in view.
+
 ## What we learned
 
 Stopping speech is only half of interruption handling — the server must also invalidate the pending action, because a caller who interrupts a read-back may not have heard the time. We added regression tests for that, for unanswered offers rolling forward without any inbound message, and for simultaneous claims producing exactly one winner.

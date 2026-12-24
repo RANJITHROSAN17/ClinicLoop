@@ -19,6 +19,7 @@ if (window.nodeRoom) {
     $('callCta').hidden = false;
     $('callNote').hidden = true;
   }
+  if ($('callCta2')) $('callCta2').hidden = false;
 }
 const clock = (slot, opts = { hour: 'numeric', minute: '2-digit' }) =>
   new Date(slot.at).toLocaleString('en-US', { timeZone: state.zone, ...opts });
@@ -156,7 +157,13 @@ function render() {
       if (held?.expires) timer.dataset.until = held.expires;
       banner.append(note, timer);
       $('visit').append(banner);
-    } else $('visit').append(' · Waiting for ' + name(waiting.type));
+    } else {
+      const position =
+        state.queue.filter((q) => q.type === waiting.type && q.status === 'waiting').findIndex((q) => q.ending === '006') + 1;
+      $('visit').append(
+        ' · Waiting for ' + name(waiting.type) + (position > 0 ? ' — you’re #' + position + ' in line' : ''),
+      );
+    }
   }
   countdown();
   $('type').disabled = !!visit;
