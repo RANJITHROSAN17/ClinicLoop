@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| **Project name** (45/60 chars) | `ClinicLoop — Every Cancellation Finds a Patient` |
+| **Project name** (47/60 chars) | `ClinicLoop — Every Cancellation Finds a Patient` |
 | **Elevator pitch** (196/200 chars) | `A voice AI receptionist for small clinics, built on Twilio. Patients book, move or cancel by phone — every cancelled slot is recovered by SMS to the right waitlisted patient. No app, no phone tag.` |
 | **Thumbnail** (3:2, 1500×1000, 378 KB) | Upload [`assets/devpost-thumbnail.png`](assets/devpost-thumbnail.png) |
 | **Built with tags** | `twilio` `conversationrelay` `twilio-voice-sdk` `programmable-messaging` `gemini` `typescript` `node.js` `express` `sqlite` `websocket` |
