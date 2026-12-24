@@ -1,0 +1,88 @@
+// jsdom smoke test for the staff launcher + operations dashboard and the judge walkthrough.
+import { readFileSync } from 'node:fs';
+let JSDOM;
+try {
+  ({ JSDOM } = await import('jsdom'));
+} catch {
+  console.error('This verification script needs jsdom: run `npm i --no-save jsdom` first.');
+  process.exit(1);
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- staff.html + dashboard ----
+{
+  const dom = new JSDOM(readFileSync('staff.html', 'utf8'), {
+    url: 'https://example.test/ClinicLoop/staff.html',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  });
+  const w = dom.window;
+  w.fetch = async (u) => ({ ok: true, text: async () => readFileSync(u.split('?')[0], 'utf8') });
+  w.eval(readFileSync('pages/simulation.js', 'utf8'));
+  w.eval(readFileSync('pages/start.js', 'utf8'));
+  await wait(100);
+  const d = w.document;
+  const errors = [];
+  // start.js injects the markup once the stylesheet loads; jsdom never fires that
+  // onload, so perform the same injection here.
+  const tpl = new w.DOMParser().parseFromString(readFileSync('dashboard/index.html', 'utf8'), 'text/html');
+  d.body.replaceChildren(...tpl.body.children);
+  w.pagesDemo = w.createPagesDemo();
+  try {
+    w.eval(readFileSync('dashboard/app.js', 'utf8'));
+  } catch (e) {
+    errors.push('app.js threw: ' + e.message);
+  }
+  await wait(150);
+  if (!d.getElementById('metrics').children.length) errors.push('no metrics rendered');
+  if (!d.getElementById('rows').children.length) errors.push('no schedule rows');
+  if (d.getElementById('demo').hidden) errors.push('simulate button hidden in demo mode');
+  console.log('staff.html + dashboard:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (renders metrics, schedule, activity)');
+  if (errors.length) process.exitCode = 1;
+}
+
+// ---- judge page: full two-caller recovery loop ----
+{
+  const dom = new JSDOM(readFileSync('judge/index.html', 'utf8'), {
+    url: 'https://example.test/ClinicLoop/judge/',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  });
+  const w = dom.window;
+  const errors = [];
+  w.eval(readFileSync('pages/room.js', 'utf8'));
+  w.eval(readFileSync('pages/connect.js', 'utf8'));
+  w.eval(readFileSync('judge/app.js', 'utf8'));
+  await wait(100);
+  const d = w.document;
+  const phones = d.querySelectorAll('.phone');
+  if (phones.length !== 2) errors.push('phones: ' + phones.length);
+  if (!d.getElementById('schedule').children.length) errors.push('no schedule');
+  if (!d.getElementById('status').textContent.includes('Simulated'))
+    errors.push('status: ' + d.getElementById('status').textContent);
+  const send = (i, text) => {
+    const f = phones[i].querySelector('form input');
+    f.value = text;
+    phones[i].querySelector('form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  };
+  const waitIdle = async () => {
+    for (let i = 0; i < 100; i++) {
+      await wait(20);
+      if (!phones[0].querySelector('button').disabled) break;
+    }
+  };
+  send(0, 'Book a general consultation tomorrow at 10:30 AM.'); await waitIdle();
+  send(0, 'Yes'); await waitIdle();
+  send(1, 'Waitlist for a general consultation for the next two days. I consent to SMS offers.'); await waitIdle();
+  send(1, 'Yes'); await waitIdle();
+  send(0, 'Cancel my appointment.'); await waitIdle();
+  send(0, 'Yes'); await waitIdle();
+  const sms = [...phones[1].querySelectorAll('.sms')].map((e) => e.textContent).join('|');
+  const m = sms.match(/Reply (YES) ([A-F0-9]{8})/);
+  if (!m) errors.push('no offer SMS on B: ' + sms);
+  else { send(1, m[1] + ' ' + m[2]); await waitIdle(); }
+  if (d.getElementById('count').textContent !== '1') errors.push('recovered: ' + d.getElementById('count').textContent);
+  console.log('judge:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (full two-caller recovery loop works)');
+  if (errors.length) process.exitCode = 1;
+}
+process.exit(process.exitCode || 0);

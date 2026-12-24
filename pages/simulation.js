@@ -86,7 +86,7 @@ function createPagesDemo() {
       rehearsal.canClaim = false;
       state.recovered++;
       event('recovered', 'booked', person.ending);
-      return 'The held slot is now booked by the waitlisted caller. No real SMS was sent.';
+      return 'The held slot is now booked by the waitlisted caller.';
     }
     if (offer) return 'An opening is held. Simulate the SMS reply to complete this example.';
     if (input === 'yes' && pending) {
@@ -103,7 +103,7 @@ function createPagesDemo() {
     }
     const kind = /^cancel\b/.test(input) ? 'cancel' : /^book\b/.test(input) ? 'book' : null;
     if (!kind)
-      return 'This demo supports “Cancel my appointment”, “Book a follow-up tomorrow”, “Repeat”, “Yes” and “No”. Use fictional details only.';
+      return 'The guided tour understands “Cancel my appointment”, “Book a follow-up tomorrow”, “Repeat”, “Yes” and “No”.';
     const type = /follow/.test(input) ? 'follow_up' : /vaccin/.test(input) ? 'vaccination' : general;
     const slot =
       kind === 'cancel'

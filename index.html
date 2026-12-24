@@ -4,109 +4,406 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
-      name="description"
-      content="Practice booking a fictional clinic appointment by chat or browser voice with ClinicLoop."
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
     />
     <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      name="description"
+      content="ClinicLoop recovers cancelled clinic appointments by offering the opening to the right waitlisted patient by text — no apps, no phone trees."
     />
-    <title>ClinicLoop · Patient preview</title>
-    <link rel="stylesheet" href="pages/home.css?v=038a4234a2df" />
+    <title>ClinicLoop · Every opening finds a patient</title>
+    <link rel="stylesheet" href="pages/home.css?v=57b738172442" />
     <script defer src="pages/room.js?v=03f344248cb0"></script>
     <script defer src="pages/connect.js?v=0dccb566d1ad"></script>
-    <script defer src="pages/patient.js?v=bd2a3e2f951d"></script>
+    <script defer src="pages/patient.js?v=67750cf7e282"></script>
   </head>
   <body>
-    <header>
-      <div class="wrap">
-        <strong><span aria-hidden="true">∞</span>ClinicLoop</strong>
-        <nav aria-label="Demo views">
-          <b>Patient</b><a id="chain" target="_blank" rel="noopener" href="judge/?chain=1">Three patients ↗</a
-          ><a id="launch" target="_blank" rel="noopener" href="staff.html">Staff demo ↗</a>
+    <header class="nav">
+      <div class="wrap nav-in">
+        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">∞</span> ClinicLoop</a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#assistant">Patient assistant</a>
+          <a href="#scenarios">Real situations</a>
+          <a href="#front-desk">Front desk</a>
         </nav>
+        <div class="nav-cta">
+          <a class="btn btn-ghost btn-sm" id="launch" href="staff.html">Staff console</a>
+          <a class="btn btn-primary btn-sm" href="#assistant">Book a visit</a>
+        </div>
       </div>
     </header>
-    <main class="wrap">
-      <div class="heading">
-        <div>
-          <div class="eyebrow">Tambaram Care Clinic &nbsp; / &nbsp; Patient preview</div>
-          <h1>Let’s plan your visit.</h1>
-          <p>Choose a time or ask the assistant. All times are in India time (IST).</p>
+
+    <main id="top">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <span class="eyebrow">Tambaram Care Clinic · Phone-first scheduling</span>
+            <h1>Every cancelled appointment <em>finds a patient.</em></h1>
+            <p class="lede">
+              Plans change. When a visit is cancelled, ClinicLoop holds the opening and offers it by text
+              to the right waitlisted patient — in minutes, without phone calls, apps or queues.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="#assistant">Try the patient assistant</a>
+              <a class="btn btn-ghost" href="judge/?chain=1">Watch a live recovery →</a>
+            </div>
+            <div class="trust-row">
+              <span class="trust-chip">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path
+                    d="M10 1a4 4 0 0 1 4 4v2h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1V5a4 4 0 0 1 4-4Zm0 2a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2Z"
+                  />
+                </svg>
+                Confirmed twice, never double-booked
+              </span>
+              <span class="trust-chip">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path d="M2 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7l-4 3v-3H4a2 2 0 0 1-2-2V4Z" />
+                </svg>
+                Works on any basic phone
+              </span>
+              <span class="trust-chip">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path
+                    d="M10 18s-7-4.35-7-9a4 4 0 0 1 7-2.65A4 4 0 0 1 17 9c0 4.65-7 9-7 9Z"
+                  />
+                </svg>
+                English &amp; தமிழ்
+              </span>
+            </div>
+          </div>
+          <div class="hero-media">
+            <img
+              src="assets/hero.jpg"
+              alt="An infinite loop connecting a clinic schedule, a patient with a phone, and a doctor seeing a patient"
+              width="1200"
+              height="1020"
+            />
+            <div class="float-card float-a" aria-hidden="true">
+              <b>Slot recovered</b>
+              Today 9:30 AM · <span class="ok">filled in 4 min</span>
+            </div>
+            <div class="float-card float-b" aria-hidden="true">
+              <b>SMS · Reply YES 8F2A…</b>
+              “An earlier opening is free tomorrow 9:30 AM”
+            </div>
+          </div>
         </div>
-        <button id="reset" class="light">↻ &nbsp; Start over</button>
-      </div>
-      <div class="layout">
-        <section class="assistant" aria-label="Appointment conversation">
-          <div class="bar">
-            <span class="avatar" aria-hidden="true"
-              ><svg viewBox="0 0 32 32"><path d="M4 14v5m6-11v16m6-20v24m6-19v14m6-10v6" /></svg
-            ></span>
-            <div>
-              <h2>Clinic assistant</h2>
-              <small id="agent">Connecting…</small>
-            </div>
-            <button id="voice">
-              <svg viewBox="0 0 24 24">
-                <path
-                  d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-3-2 2a15 15 0 0 1-6-6l2-2-3-5z"
-                /></svg
-              ><span>Voice mode</span>
-            </button>
+      </section>
+
+      <!-- How it works -->
+      <section class="section" id="how">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">How it works</span>
+            <h2>One cancellation. Two patients helped.</h2>
+            <p>
+              The whole loop runs on ordinary phone calls and text messages — the tools patients already
+              use every day.
+            </p>
           </div>
-          <div id="log" role="log" aria-label="Conversation"></div>
-          <div class="controls">
-            <div id="choices"></div>
-            <form>
-              <input
-                id="message"
-                aria-label="Message the assistant"
-                autocomplete="off"
-                maxlength="500"
-                placeholder="Ask about an appointment…"
-                required
-              /><button id="send" aria-label="Send message">
-                <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
-              </button>
-            </form>
-            <div id="speech" hidden>
-              <button id="mic" type="button">Speak</button
-              ><button id="interrupt" type="button">Interrupt</button><span id="notice" role="status"></span>
-            </div>
-            <small id="privacy">Fictional bookings only. No calls or texts are sent. Refresh to reset.</small>
+          <div class="steps">
+            <article class="step">
+              <div class="step-num" aria-hidden="true">1</div>
+              <h3>A patient cancels</h3>
+              <p>
+                By phone, in plain words. The assistant reads the exact appointment back and only
+                releases the slot after a separate “yes”.
+              </p>
+              <span class="tag">Voice · English / தமிழ்</span>
+            </article>
+            <article class="step">
+              <div class="step-num" aria-hidden="true">2</div>
+              <h3>The opening is protected</h3>
+              <p>
+                The slot is held for 15 minutes. Nobody can double-book it, and the front desk sees the
+                countdown in real time.
+              </p>
+              <span class="tag">15-minute hold</span>
+            </article>
+            <article class="step">
+              <div class="step-num" aria-hidden="true">3</div>
+              <h3>The right patient is texted</h3>
+              <p>
+                The earliest eligible waitlisted patient gets a text offer with a personal code. Only
+                their phone number can answer it.
+              </p>
+              <span class="tag">Reply YES · MOVE · PASS</span>
+            </article>
+            <article class="step">
+              <div class="step-num" aria-hidden="true">4</div>
+              <h3>Someone gets seen sooner</h3>
+              <p>
+                A patient without a booking gets one — or a patient with a later visit moves earlier and
+                frees their old time for the next in line.
+              </p>
+              <span class="tag">Slot recovered</span>
+            </article>
           </div>
-        </section>
-        <aside>
-          <section class="visit">
-            <div class="title">
-              <h2>My visit</h2>
-              <small id="badge">Preview</small>
+        </div>
+      </section>
+
+      <!-- Patient assistant -->
+      <section class="section assistant-section" id="assistant">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Patient assistant</span>
+            <h2>Let’s plan your visit.</h2>
+            <p>
+              Talk or type in plain language — book, reschedule, cancel, or join the waitlist. Every
+              change is read back and confirmed before it happens. All times are in India time (IST).
+            </p>
+          </div>
+          <div class="assistant-grid">
+            <section class="card assistant" aria-label="Clinic assistant">
+              <div class="assistant-head">
+                <span class="avatar" aria-hidden="true">∞</span>
+                <div>
+                  <h2>Clinic assistant</h2>
+                  <div class="sub">Tambaram Care Clinic</div>
+                </div>
+                <span id="agent">Connecting…</span>
+              </div>
+              <div id="log" role="log" aria-live="polite"></div>
+              <div id="choices"></div>
+              <div id="speech" hidden>
+                <div class="row">
+                  <button type="button" id="mic">Speak</button>
+                  <button type="button" id="interrupt">Interrupt</button>
+                </div>
+                <div id="notice" role="status"></div>
+              </div>
+              <form>
+                <input
+                  id="message"
+                  maxlength="500"
+                  autocomplete="off"
+                  placeholder="Try “Book a general check-up tomorrow morning”"
+                  aria-label="Message the clinic assistant"
+                  required
+                />
+                <button id="send" type="submit">Send</button>
+              </form>
+              <p id="privacy">Fictional bookings only. No calls or texts are sent. Refresh to reset.</p>
+            </section>
+            <div class="side-stack">
+              <section class="card visit-card" aria-label="Your visit">
+                <div class="visit-top">
+                  <h2>Your visit</h2>
+                  <span id="badge">No booking</span>
+                </div>
+                <div id="visit">Your confirmed appointment will appear here.</div>
+                <div id="manage"></div>
+              </section>
+              <section class="card picker" aria-label="Find a time">
+                <h2>Find a time</h2>
+                <label for="type">Visit type</label>
+                <select id="type">
+                  <option value="general_consultation">General consultation</option>
+                  <option value="follow_up">Follow-up</option>
+                  <option value="vaccination">Vaccination</option>
+                </select>
+                <div id="days" role="group" aria-label="Choose a day"></div>
+                <div id="times" role="group" aria-label="Choose a time"></div>
+                <button id="wait" type="button">Join the SMS waitlist →</button>
+              </section>
+              <div class="side-links">
+                <button id="voice" type="button" aria-pressed="false">
+                  <span class="dot" aria-hidden="true"></span><span>Voice mode</span>
+                </button>
+                <button id="reset" type="button">Start over</button>
+              </div>
             </div>
-            <div id="visit" aria-live="polite">Checking schedule…</div>
-            <div id="manage"></div>
-          </section>
-          <section class="picker">
-            <div class="title">
-              <h2>Find a time</h2>
-              <small>30 min</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- Real situations -->
+      <section class="section" id="scenarios">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Real situations</span>
+            <h2>Built around what actually happens.</h2>
+            <p>
+              Every edge below is handled in the live engine — not mocked up. Each one protects a real
+              patient or a real clinic day.
+            </p>
+          </div>
+          <div class="scenarios">
+            <article class="scenario">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .57 3.6 1 1 0 0 1-.25 1l-2.22 2.2Z" />
+                </svg>
+              </span>
+              <div class="when">Plans changed</div>
+              <h3>“I can’t make it tomorrow.”</h3>
+              <p>
+                Cancel by phone in one sentence. <b>Confirmed twice</b> so a misheard “yes” never cancels
+                the wrong visit — and the freed slot is offered automatically.
+              </p>
+            </article>
+            <article class="scenario">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2Zm3 5v2h10V9H7Zm0 4v2h7v-2H7Z" />
+                </svg>
+              </span>
+              <div class="when">No smartphone</div>
+              <h3>“Just text me when something opens.”</h3>
+              <p>
+                Works on any basic phone. <b>YES, MOVE or PASS</b> with a personal code — no app, no
+                account. PASS keeps the caller’s place in line.
+              </p>
+            </article>
+            <article class="scenario">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 10.6 3.3 2-1 1.7-4.3-2.6V7h2Z" />
+                </svg>
+              </span>
+              <div class="when">Offer unanswered</div>
+              <h3>“I missed the message.”</h3>
+              <p>
+                If the 15-minute hold expires, the offer <b>rolls to the next patient</b> in line — and a
+                late reply can never take someone else’s slot.
+              </p>
+            </article>
+            <article class="scenario">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 3 4 6v5c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V6l-8-3Zm-1.2 12.6-3-3 1.4-1.4 1.6 1.6 4-4 1.4 1.4-5.4 5.4Z" />
+                </svg>
+              </span>
+              <div class="when">Wrong phone replies</div>
+              <h3>“Only the invited number can answer.”</h3>
+              <p>
+                Every offer code is <b>bound to the recipient’s number</b>. A reply from any other phone
+                is rejected — try it yourself in the live recovery.
+              </p>
+            </article>
+            <article class="scenario">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M11 2h2v3.06A8 8 0 0 1 20.94 13H22v2h-1.06A8 8 0 0 1 13 20.94V22h-2v-1.06A8 8 0 0 1 3.06 15H2v-2h1.06A8 8 0 0 1 11 5.06V2Zm1 5a6 6 0 1 0 6 6 6 6 0 0 0-6-6Zm0 3a3 3 0 1 1-3 3 3 3 0 0 1 3-3Z" />
+                </svg>
+              </span>
+              <div class="when">Already booked later</div>
+              <h3>“Can I come sooner?”</h3>
+              <p>
+                A caller with a later visit gets <b>MOVE</b>: take the earlier time, and their old slot is
+                freed for the next patient. One cancellation can help two people.
+              </p>
+            </article>
+            <article class="scenario">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Zm-7 9a7 7 0 0 0 6 6.92V20H8v2h8v-2h-3v-2.08A7 7 0 0 0 19 11h-2a5 5 0 0 1-10 0H5Z" />
+                </svg>
+              </span>
+              <div class="when">First call, any age</div>
+              <h3>“Is my appointment confirmed?”</h3>
+              <p>
+                Ask “check my schedule” any time. The assistant <b>speaks the exact time back</b> — and
+                saying “repeat” replays the last confirmation, word for word.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Front desk -->
+      <section class="section" id="front-desk">
+        <div class="wrap staff-grid">
+          <div>
+            <span class="eyebrow">Front desk &amp; clinic owner</span>
+            <h2 class="staff-title">
+              Your staff stay in control.
+            </h2>
+            <p class="staff-lede">
+              ClinicLoop answers the routine calls so the front desk can focus on the patient in front of
+              them — and it shows every action it takes, live.
+            </p>
+            <ul class="check-list">
+              <li>
+                <span class="tick" aria-hidden="true">✓</span>
+                <span><b>Live schedule</b> with held slots, countdowns and who was texted.</span>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true">✓</span>
+                <span><b>Voice agent panel</b> — see what was said, step in or interrupt any time.</span>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true">✓</span>
+                <span><b>Waitlist in priority order</b> — earliest requests first, offers visible.</span>
+              </li>
+              <li>
+                <span class="tick" aria-hidden="true">✓</span>
+                <span><b>Recovery numbers</b> — slots recovered, visits moved earlier, full activity log.</span>
+              </li>
+            </ul>
+            <div class="hero-ctas staff-ctas">
+              <a class="btn btn-primary" id="launch2" href="staff.html">Open the front-desk dashboard</a>
+              <a class="btn btn-ghost" id="chain" href="judge/?chain=1">Watch a live recovery</a>
             </div>
-            <label for="type">Visit type</label
-            ><select id="type">
-              <option value="general_consultation">General consultation</option>
-              <option value="follow_up">Follow-up</option>
-              <option value="vaccination">Vaccination</option>
-            </select>
-            <div id="days" role="group" aria-label="Choose day"></div>
-            <div id="times" role="group" aria-label="Available times"></div>
-            <button id="wait" class="plain">Join waitlist</button>
-          </section>
-        </aside>
-      </div>
-      <footer>
-        <span>Demo only · Not a medical service. Don’t share personal or health details.</span
-        ><a href="https://github.com/RANJITHROSAN17/ClinicLoop">Source on GitHub ↗</a>
-      </footer>
-      <noscript>Enable JavaScript to use this demo.</noscript>
+          </div>
+          <img
+            src="assets/staff.jpg"
+            alt="A clinic receptionist reviewing the scheduling dashboard at the front desk"
+            width="1120"
+            height="896"
+          />
+        </div>
+      </section>
+
+      <!-- Privacy -->
+      <section class="section privacy-section">
+        <div class="wrap">
+          <div class="privacy">
+            <span class="eyebrow">Trust &amp; privacy</span>
+            <h2>Designed for a clinic, not a call centre.</h2>
+            <p>
+              Patients share health information here, so ClinicLoop is deliberately conservative: minimal
+              data, explicit consent, and nothing that touches a real phone without permission.
+            </p>
+            <div class="privacy-grid">
+              <div class="privacy-card">
+                <h3>Consent before every text</h3>
+                <p>Waitlist offers are only sent to patients who opted in to SMS — and they can leave in one sentence.</p>
+              </div>
+              <div class="privacy-card">
+                <h3>Confirm twice, act once</h3>
+                <p>Every booking, move and cancellation is read back on a separate turn. Interruptions drop pending changes.</p>
+              </div>
+              <div class="privacy-card">
+                <h3>Fictional here, private everywhere</h3>
+                <p>
+                  This site runs entirely in your browser with fictional patients — no calls, no real texts.
+                  The assistant never asks for medical details.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <footer>
+      <div class="wrap footer-in">
+        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">∞</span> ClinicLoop</a>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="#assistant">Patient assistant</a>
+          <a id="launch3" href="staff.html">Front-desk dashboard</a>
+          <a href="judge/">Live recovery walkthrough</a>
+          <a href="judge/?chain=1">Three-caller story</a>
+        </nav>
+        <p class="footer-note">
+          Tambaram Care Clinic is a fictional clinic. Fictional details only — no real patients, calls or
+          text messages. Times are shown in IST.
+        </p>
+      </div>
+    </footer>
   </body>
 </html>

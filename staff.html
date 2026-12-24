@@ -7,15 +7,23 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>ClinicLoop · Staff demo</title>
-    <link id="preview-style" rel="stylesheet" href="pages/home.css?v=038a4234a2df" />
-    <script defer src="pages/simulation.js?v=87fd151835fe"></script>
-    <script defer src="pages/start.js?v=d29cf1817e05"></script>
+    <title>ClinicLoop · Front-desk operations</title>
+    <link id="preview-style" rel="stylesheet" href="pages/home.css?v=57b738172442" />
+    <script defer src="pages/simulation.js?v=569f96428f66"></script>
+    <script defer src="pages/start.js?v=023dbe03ceb6"></script>
   </head>
   <body>
-    <main class="wrap">
-      <button id="launch">Open staff demo</button>
-      <p id="note" role="status">Loading fictional schedule…</p>
+    <main class="launcher">
+      <div class="card launcher-card">
+        <span class="brand-mark" aria-hidden="true">∞</span>
+        <h1>Front-desk operations</h1>
+        <p>
+          The live schedule, waitlist and voice agent for Tambaram Care Clinic. Every action the assistant
+          takes is visible here — held slots, offers sent, openings recovered.
+        </p>
+        <button class="btn btn-primary" id="launch">Open the dashboard</button>
+        <p id="note" role="status">Loading the clinic schedule…</p>
+      </div>
     </main>
   </body>
 </html>

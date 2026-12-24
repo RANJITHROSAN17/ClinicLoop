@@ -49,11 +49,11 @@ In the three-caller rehearsal, B gets a visit **24 hours earlier** and C claims 
 
 These are English examples for the Node agent. Use fictional details only. Caller ID is not patient authentication. See the [daily scenario test plan](docs/submission.md#everyday-scenario-review).
 
-## Try the demo
+## Try it in the browser
 
-![Patient preview — a fictional visit booked in chat with a separate confirmation](docs/assets/patient-preview.png)
+![Patient assistant — a fictional visit booked in chat with a separate confirmation](docs/assets/patient-preview.png)
 
-**[Open the GitHub Pages demo](https://ranjithrosan17.github.io/ClinicLoop/)** for the patient preview. Book by chat or choose a visit type, date and time. Review and confirm to update **My visit**. **Voice mode** uses browser speech for dictation and spoken replies, not a telephone call. Use **Three patients** for the A/B/C handoff, or **Staff demo** for the simulated front desk. Each view has its own fictional schedule, not a shared clinic record. Refresh to reset. It does not run the server, use AI keys or send messages. The site publishes from `main` at the repository root, without a build command or secrets. Optional speech input may be processed by your browser vendor.
+**[Open the ClinicLoop site](https://ranjithrosan17.github.io/ClinicLoop/)** — the full patient experience for the fictional Tambaram Care Clinic. Book by chat or choose a visit type, date and time; review and confirm to update **Your visit**. **Voice mode** uses browser speech for dictation and spoken replies, not a telephone call. Waitlisted callers see incoming SMS offers with one-tap `YES` / `MOVE` / `PASS` replies and a live hold countdown. From the home page, **Watch a live recovery** runs the two-phone walkthrough and the three-caller A/B/C handoff, and **Front-desk dashboard** opens the simulated operations console — live schedule with held-slot countdowns, waitlist in priority order, voice agent panel and recovery numbers. Each view has its own fictional schedule, not a shared clinic record. Refresh to reset. It does not run the server, use AI keys or send messages. The site publishes from `main` at the repository root, without a build command or secrets. Optional speech input may be processed by your browser vendor.
 
 **For the full scheduling engine**, run the Node preview. From a checkout of this repository, use **Node.js 22** and npm. No `.env`, phone number, API key or paid account is required.
 
@@ -128,7 +128,7 @@ Follow a complete [cancellation and handoff test](tests/integration/cancellation
 
 ### Deployment and privacy boundaries
 
-ClinicLoop is a **single-instance demonstration** with a fictional timetable, not a clinical records system. It handles scheduling, not medical advice. Caller ID is not strong identity verification. Do not use real patient data.
+ClinicLoop is an open-source scheduling system shipped with a fictional clinic timetable, not a clinical records system. It handles scheduling, not medical advice. Caller ID is not strong identity verification. Do not use real patient data.
 
 - **Telephony:** Live calls need an upgraded Twilio account with ConversationRelay, signed HTTPS/WSS endpoints and a configured model. Two-way recovery also needs an SMS-capable number and consenting testers. Local tests do not verify carrier delivery, speech quality or call latency.
 - **Data separation:** SMS defaults to mock. Use a fresh, dedicated SQLite volume for live SMS and seed only empty slots with `npm run seed:demo`. Never promote a rehearsal database.

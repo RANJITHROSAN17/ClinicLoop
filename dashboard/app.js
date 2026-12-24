@@ -67,10 +67,10 @@ function render() {
     demo = data.rehearsal;
   const step = !demo?.answer ? 0 : demo.pending ? 1 : demo.canClaim ? 2 : 3;
   const actions = [
-    'Simulate call',
+    'Start guided call',
     demo?.pending === 'cancel' ? 'Confirm cancellation' : 'Confirm change',
-    'Simulate SMS reply',
-    'Reset simulation',
+    'Send simulated SMS reply',
+    'Reset tour',
   ];
   const view = data;
   const { slots, queue, events } = view;
@@ -79,7 +79,7 @@ function render() {
   $('clinic').innerHTML = box('clinic') + escapeText(data.clinic);
   $('meta').innerHTML =
     icon('calendar') + fmt(view.now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  $('mode').textContent = demo ? 'Demo mode' : `AI: ${data.agent} · SMS: ${data.sms}`;
+  $('mode').textContent = demo ? 'Guided tour' : `AI: ${data.agent} · SMS: ${data.sms}`;
   $('demo').hidden = !demo;
   $('demo').innerHTML = icon(step === 0 ? 'phone' : step === 2 ? 'sms' : 'recovery') + actions[step];
   $('metrics').innerHTML = [
@@ -136,7 +136,7 @@ function render() {
   $('voiceLabel').innerHTML = icon('wave') + 'Voice agent';
   const latest = events.find((e) => e.kind === 'call');
   $('voiceStatus').textContent = demo
-    ? ['Mock mode', 'Read-back', 'Offer held', view.recovered ? 'Recovered' : 'Mock mode'][step]
+    ? ['Ready', 'Read-back', 'Offer held', view.recovered ? 'Recovered' : 'Ready'][step]
     : latest
       ? label(latest.detail)
       : 'Standby';
@@ -145,7 +145,7 @@ function render() {
       ? [demo.question, demo.answer]
       : [
           'Cancellation walkthrough',
-          'Simulate a call to release a booked slot and offer it to the next person on the waitlist.',
+          'Start a guided call: release a booked slot and watch it offered to the next person on the waitlist.',
         ]
     : [
         'ConversationRelay',
@@ -177,7 +177,7 @@ function render() {
       )
       .join('') || '<div class="empty">Waiting for the first call.</div>';
   $('update').textContent = demo
-    ? 'Fictional data · No calls or SMS sent'
+    ? 'Guided tour · Fictional clinic · No calls or SMS sent'
     : `Moved earlier: ${view.moved} · ${view.minutesEarlier} minutes earlier in total · Last synced ${time(view.now)} · Refreshes every 2s`;
   countdown();
 }
@@ -233,7 +233,7 @@ function practice(payload) {
   socket.onclose = () => {
     if (socket === practiceSocket) {
       resetPractice();
-      $('voiceInfo').textContent = 'Practice session closed. Start a new simulation to continue.';
+      $('voiceInfo').textContent = 'Guided tour ended. Start a new one to continue.';
     }
   };
 }
@@ -335,7 +335,7 @@ async function refresh() {
 if (window.pagesDemo) {
   data = window.pagesDemo.view();
   $('privacy').textContent =
-    'Scripted demo: try “Cancel my appointment” or “Book a follow-up tomorrow”. Fictional data only. Browser speech may be processed online.';
+    'Guided tour: try “Cancel my appointment” or “Book a follow-up tomorrow”. Fictional clinic data. Browser speech may be processed online.';
   render();
   $('demo').focus();
 } else {

@@ -5,16 +5,17 @@
   font-display: swap;
 }
 :root {
-  --ink: #162f36;
-  --sub: #62747c;
-  --line: #e1e8e8;
-  --green: #08766c;
+  --ink: #122b2e;
+  --sub: #5b7174;
+  --line: #e3e9e6;
+  --green: #0a7d6e;
   color: var(--ink);
   font:
-    14px Inter,
-    Arial,
+    14px/1.55 Inter,
+    system-ui,
     sans-serif;
-  background: #f4f7f7;
+  background: #f8f6f1;
+  -webkit-font-smoothing: antialiased;
 }
 * {
   box-sizing: border-box;
@@ -47,12 +48,12 @@ a {
   font-weight: 600;
 }
 a:hover {
-  color: #0b9982;
+  color: #12a08c;
 }
 button:focus-visible,
 a:focus-visible,
 select:focus-visible {
-  outline: 3px solid #48b6c8;
+  outline: 3px solid #12a08c;
   outline-offset: 2px;
 }
 [hidden] {
@@ -91,11 +92,11 @@ footer,
   gap: 6%;
 }
 .logo {
-  font-weight: 750;
-  letter-spacing: -1px;
-  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-size: 22px;
   gap: 10px;
-  color: var(--ink);
+  color: #0b3d3a;
 }
 .logo svg {
   width: 37px;
@@ -113,7 +114,7 @@ nav a {
 nav a.active {
   color: var(--green);
   border-color: var(--green);
-  font-weight: 650;
+  font-weight: 700;
 }
 #clinic {
   margin-left: auto;
@@ -130,11 +131,11 @@ nav a.active {
 .box {
   height: 40px;
   width: 40px;
-  border-radius: 12px;
+  border-radius: 13px;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  background: #e6f6f1;
+  background: #e7f4ef;
   color: var(--green);
 }
 .box .icon {
@@ -151,9 +152,10 @@ footer {
   margin: 36px 0 25px;
 }
 h1 {
-  font-weight: 680;
-  letter-spacing: -1.2px;
-  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-size: 32px;
+  color: #0b3d3a;
 }
 #meta {
   margin-top: 9px;
@@ -169,15 +171,15 @@ h1 {
 }
 #demo {
   gap: 9px;
-  background: var(--green);
+  background: linear-gradient(135deg, #12a08c, var(--green));
   color: white;
-  padding: 13px 18px;
-  border-radius: 10px;
-  font-weight: 590;
-  box-shadow: 0 2px 3px #012b2615;
+  padding: 13px 20px;
+  border-radius: 999px;
+  font-weight: 700;
+  box-shadow: 0 10px 22px -10px rgba(10, 125, 110, 0.55);
 }
 #demo:hover {
-  background: #055d58;
+  background: linear-gradient(135deg, #0d8a78, #076357);
 }
 #mode,
 #voiceStatus,
@@ -206,8 +208,10 @@ h1 {
   color: #12a889;
 }
 #error {
-  padding: 12px;
-  background: #ffe6d8;
+  padding: 12px 16px;
+  background: #fdeee9;
+  color: #8c3221;
+  border-radius: 12px;
   margin: 12px 0;
 }
 #metrics {
@@ -219,9 +223,9 @@ h1 {
 .panel,
 .metric {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 18px;
   background: white;
-  box-shadow: 0 2px 3px #142f3804;
+  box-shadow: 0 1px 2px rgba(11, 61, 58, 0.05), 0 12px 28px -16px rgba(11, 61, 58, 0.14);
 }
 .metric {
   padding: 22px;
@@ -286,12 +290,12 @@ h2 {
 }
 select {
   border: 1px solid #dbe3e5;
-  border-radius: 8px;
+  border-radius: 10px;
   color: #43565f;
-  padding: 8px 10px;
+  padding: 8px 12px;
   background: white;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
 }
 #dates {
   gap: 7px;
@@ -311,7 +315,7 @@ select {
 #dates .chosen,
 #dates .chosen:hover {
   color: white;
-  background: var(--green);
+  background: #0b3d3a;
 }
 #dates b {
   display: block;
@@ -372,8 +376,8 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 .badge {
-  background: #e2f6ed;
-  color: #087454;
+  background: #e7f4ef;
+  color: #0a7d6e;
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -389,23 +393,23 @@ button:disabled {
 }
 .badge.available,
 .badge.waiting {
-  background: #edf3fb;
-  color: #3768b4;
+  background: #eef3ee;
+  color: #46625c;
 }
 .badge.held,
 .badge.offered {
-  background: #fff1d7;
-  color: #9e6600;
+  background: #f3e9d2;
+  color: #8a6d2f;
 }
 .row em {
   font-size: 11px;
   font-style: normal;
   display: block;
-  color: #99621c;
+  color: #8a6d2f;
   margin-top: 3px;
 }
 .row.highlight {
-  background: #f0fbf6;
+  background: #effaf5;
 }
 #summary,
 .empty {
@@ -422,8 +426,8 @@ button:disabled {
   gap: 20px;
 }
 .voice {
-  border-radius: 16px;
-  background: radial-gradient(ellipse at 70% 100%, #105f60, transparent 80%), #103f47;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 70% 100%, #0e5a50, transparent 80%), #0b3d3a;
   color: white;
   overflow: hidden;
 }
