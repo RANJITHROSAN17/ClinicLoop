@@ -3,36 +3,48 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>ClinicLoop · Judge rehearsal</title>
-    <link rel="stylesheet" href="style.css?v=d213027d3d88" />
+    <meta name="color-scheme" content="light" />
+    <title>ClinicLoop · Live recovery</title>
+    <link rel="stylesheet" href="style.css?v=87c98caac9ff" />
     <script defer src="../pages/room.js?v=03f344248cb0"></script>
     <script defer src="../pages/connect.js?v=0dccb566d1ad"></script>
-    <script src="app.js?v=b6614a9fb597" defer></script>
+    <script src="app.js?v=4a86ed8d2c23" defer></script>
   </head>
   <body>
     <header>
-      <div><strong>∞</strong> ClinicLoop</div>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">∞</span>
+        <span>ClinicLoop <em>Live recovery</em></span>
+      </div>
       <nav>
-        <a id="patient" href="../">Patient view</a>
-        <a id="scenario" href="?chain=1">Try a three-caller recovery →</a
-        ><button id="reset">Start over ↻</button>
+        <a id="patient" href="../">Patient site</a>
+        <a id="scenario" href="?chain=1">Try a three-caller recovery →</a>
+        <button id="reset">Start over ↻</button>
       </nav>
     </header>
     <main>
       <div class="label" id="status">Connecting…</div>
       <h1>Two callers, one opening.</h1>
-      <p>
-        <span id="provider">Checking agent mode…</span> Calls and texts are simulated. Use fictional details
-        only. This schedule resets on refresh or after 20 minutes.
+      <p class="sub">
+        Watch the exact loop a real clinic runs every day — cancel, hold, offer by text, claim.
+        <span id="provider">Checking agent mode…</span>
+        <span id="sim-note">Calls and texts are simulated. Use fictional details only.</span>
+        <span id="reset-note">This schedule resets on refresh.</span>
       </p>
       <section class="steps" aria-live="polite">
-        <h2 id="guide">Start with Phone A</h2>
-        <span id="tip"></span>
+        <div class="steps-num" aria-hidden="true">Guide</div>
+        <div>
+          <h2 id="guide">Start with Phone A</h2>
+          <span id="tip"></span>
+        </div>
       </section>
       <div class="grid">
         <template id="phone"
           ><section class="phone">
-            <h2></h2>
+            <div class="phone-head">
+              <span class="phone-dot" aria-hidden="true"></span>
+              <h2></h2>
+            </div>
             <div class="log" role="log"></div>
             <div class="choices"></div>
             <form><input maxlength="500" required autocomplete="off" /><button>Send</button></form>
@@ -43,20 +55,22 @@
             <small></small></section
         ></template>
         <section class="desk">
-          <h2>Front desk</h2>
-          <p id="date"></p>
+          <div class="desk-head">
+            <h2>Front desk</h2>
+            <p id="date"></p>
+          </div>
           <div id="schedule"></div>
           <div class="totals">
+            <div>Recovered<b id="count">0</b></div>
             <div>Moved earlier<b id="moved">0</b></div>
             <div>Waitlist<b id="queue">0</b></div>
-            <div>Recovered<b id="count">0</b></div>
           </div>
           <p id="impact"></p>
         </section>
       </div>
       <p class="foot">
-        Fictional details only. Browser speech may use online services. Speak fills the input for review
-        before sending. To test sender checks, try the offer code from Phone A first.
+        Everything above runs live in your browser — no real calls or text messages. Fictional patients
+        only. To test sender checks, try the offer code from Phone A first.
       </p>
     </main>
   </body>

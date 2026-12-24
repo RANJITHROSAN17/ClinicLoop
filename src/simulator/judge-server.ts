@@ -29,6 +29,7 @@ app.get('/patient', (_req, res) => res.sendFile('index.html', { root: process.cw
 app.get('/staff.html', (_req, res) => res.sendFile('staff.html', { root: process.cwd() }));
 app.get('/pages/room.js', (_req, res) => res.type('js').send('window.nodeRoom = true;'));
 app.use('/pages', express.static('pages'));
+app.use('/assets', express.static('assets'));
 app.use('/dashboard', express.static('dashboard'));
 app.use(express.static('judge'));
 app.get('/inter.woff2', (_req, res) => res.sendFile('dashboard/inter.woff2', { root: process.cwd() }));

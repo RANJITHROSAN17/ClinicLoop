@@ -3,28 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Call ClinicLoop</title>
+    <title>ClinicLoop · Voice consultation line</title>
     <link rel="stylesheet" href="call.css" />
     <script defer src="sdk.js"></script>
     <script defer src="call.js"></script>
   </head>
   <body>
     <main>
-      <strong>ClinicLoop &nbsp; / &nbsp; Voice demo</strong>
-      <h1>Talk to the clinic</h1>
-      <p>
-        Try “Book a general consultation tomorrow.” Change your mind, ask to move it, or cancel after
-        confirming.
+      <div class="brand"><span class="mark" aria-hidden="true">∞</span> ClinicLoop</div>
+      <span class="eyebrow">Voice consultation line</span>
+      <h1>Talk to the clinic.</h1>
+      <p class="lede">
+        Call the AI scheduling assistant in plain words: “Book a general consultation tomorrow.” Change
+        your mind, move it, or cancel — it confirms the exact time back before anything changes.
       </p>
-      <p>
-        This uses your microphone for a real Twilio call to an AI assistant. Use fictional information only.
-        No real appointments or text messages.
+      <p class="fine">
+        This line uses your microphone for a real phone call to the assistant. Fictional information
+        only — no real appointments or text messages.
       </p>
       <p id="status" role="status">Ready to call</p>
-      <button id="start">Start call</button><button id="stop" disabled>End call</button>
+      <div class="actions">
+        <button id="start">Start call</button><button id="stop" disabled>End call</button>
+      </div>
       <div id="languages" hidden>
         <button data-digit="1">1 · English</button><button data-digit="2">2 · தமிழ்</button>
       </div>
+      <p class="fine note">
+        Prefer to type instead? <a href="../">Use the patient assistant →</a>
+      </p>
     </main>
   </body>
 </html>

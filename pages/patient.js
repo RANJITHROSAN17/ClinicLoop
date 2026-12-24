@@ -12,6 +12,7 @@ let voice = false,
 if (window.nodeRoom) {
   $('chain').href = '/?chain=1';
   $('launch').href = '/staff.html';
+  for (const id of ['launch2', 'launch3']) if ($(id)) $(id).href = '/staff.html';
 }
 const clock = (slot, opts = { hour: 'numeric', minute: '2-digit' }) =>
   new Date(slot.at).toLocaleString('en-US', { timeZone: state.zone, ...opts });
@@ -36,6 +37,24 @@ function bubble(text, me = false) {
     reply.lang = 'en-IN';
     speech.speak(reply);
   }
+}
+function smsBubble(body) {
+  // An SMS arriving on the caller's phone: show it and offer one-tap sender-bound replies.
+  const el = document.createElement('div');
+  el.className = 'sms';
+  el.textContent = 'SMS · ' + body;
+  const offer = body.match(/Reply (MOVE|YES) ([A-F0-9]{8})/);
+  if (offer) {
+    for (const command of [offer[1], 'PASS']) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = command === 'PASS' ? 'PASS — skip this time' : command + ' — take the opening';
+      b.onclick = () => send(command + ' ' + offer[2], 'sms');
+      el.append(document.createElement('br'), b);
+    }
+  }
+  $('log').append(el);
+  $('log').scrollTop = $('log').scrollHeight;
 }
 function lock(value) {
   busy = value;
@@ -76,7 +95,9 @@ function renderPicker() {
 function render() {
   visit = state.slots.find((s) => s.ending === '006');
   waiting = state.queue.find((q) => q.ending === '006');
-  $('badge').textContent = visit ? 'Booked' : waiting ? 'Waitlisted' : 'No booking';
+  const offered = waiting && waiting.status === 'offered';
+  $('badge').textContent = visit ? 'Booked' : offered ? 'Offer held' : waiting ? 'Waitlisted' : 'No booking';
+  $('badge').classList.toggle('offer-held', !!offered && !visit);
   $('visit').replaceChildren();
   $('manage').replaceChildren();
   if (visit) {
@@ -98,7 +119,22 @@ function render() {
       focusChat();
     });
   } else $('visit').textContent = 'Your confirmed appointment will appear here.';
-  if (waiting) $('visit').append(' · Waiting for ' + name(waiting.type));
+  if (waiting) {
+    if (offered) {
+      const held = state.slots.find((s) => s.status === 'held');
+      const banner = document.createElement('div');
+      banner.className = 'offer-banner';
+      banner.textContent =
+        'An opening is held for you' + (held ? ' — ' + date(held) + ' · ' + clock(held) : '') + '.';
+      const note = document.createElement('span');
+      note.textContent = 'Reply to the text message to confirm, or it passes to the next patient. ';
+      const timer = document.createElement('b');
+      if (held?.expires) timer.dataset.until = held.expires;
+      banner.append(note, timer);
+      $('visit').append(banner);
+    } else $('visit').append(' · Waiting for ' + name(waiting.type));
+  }
+  countdown();
   $('type').disabled = !!visit;
   document.querySelector('.picker h2').textContent = visit ? 'Choose a new time' : 'Find a time';
   renderPicker();
@@ -117,6 +153,13 @@ function render() {
   });
 }
 $('type').onchange = renderPicker;
+function countdown() {
+  for (const node of document.querySelectorAll('[data-until]')) {
+    const seconds = Math.max(0, Math.ceil((Date.parse(node.dataset.until) - Date.now()) / 1000));
+    node.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} left`;
+  }
+}
+setInterval(countdown, 1000);
 $('wait').onclick = () => {
   send(
     waiting
@@ -153,7 +196,7 @@ $('voice').onclick = () => {
     ? 'Browser voice, not a call. Tap Speak, review and send. Speech may be processed online.'
     : 'Microphone recognition unavailable. Type instead.';
   if (!speech) $('notice').textContent += ' Spoken replies unavailable.';
-  if (speech) speech.speak(new SpeechSynthesisUtterance('Voice preview. How can I help with your visit?'));
+  if (speech) speech.speak(new SpeechSynthesisUtterance('How can I help with your visit?'));
 };
 $('interrupt').onclick = () => send('Interrupt', 'interrupt');
 $('mic').onclick = () => {
@@ -189,19 +232,20 @@ socket.onmessage = (e) => {
     state.agent === 'gemini'
       ? 'Gemini · Uses API quota'
       : state.agent === 'browser'
-        ? 'Guided chat · Browser only'
-        : 'Local rehearsal · SQLite';
+        ? 'Online · Ready to help'
+        : 'Connected · SQLite schedule';
   if (state.agent === 'gemini')
     $('privacy').textContent =
       'Messages may be sent to Gemini. Fictional details only. No real bookings or texts.';
   if (!$('log').children.length)
     bubble('Hi! I can help you book, move or cancel a visit. What works for you?');
   if (state.answer) bubble(state.answer);
+  for (const message of state.messages ?? []) smsBubble(message.body);
   render();
 };
 socket.onclose = () => {
   stopAudio();
   lock(true);
   $('agent').textContent = 'Disconnected';
-  bubble('This preview has ended. Select Start over to reconnect.');
+  bubble('This session has ended. Select Start over to reconnect.');
 };

@@ -6,12 +6,12 @@ if (chain) {
   document.body.classList.add('chain');
   document.querySelector('h1').textContent = 'One cancellation. Two patients helped.';
   $('scenario').href = './';
-  $('scenario').textContent = '← Two-phone rehearsal';
+  $('scenario').textContent = '← Two-caller walkthrough';
 }
 const socket = connectPreview(chain);
 if (!window.nodeRoom) {
-  $('provider').parentElement.lastChild.textContent =
-    ' Calls and texts are simulated. Use fictional details only. Refresh to reset.';
+  $('provider').textContent = 'Runs in your browser — nothing is sent anywhere.';
+  $('reset-note').textContent = 'Refresh to reset.';
 }
 const phones = {};
 let busy = true,
@@ -125,12 +125,12 @@ socket.onmessage = (event) => {
   const browser = s.agent === 'browser';
   const gemini = s.agent === 'gemini';
   $('status').textContent = browser
-    ? 'Browser rehearsal · Simulated'
+    ? 'Live · Simulated clinic'
     : gemini
       ? 'Gemini enabled · SQLite rehearsal'
       : 'Connected · SQLite rehearsal';
   $('provider').textContent = browser
-    ? 'Scripted demo in this tab.'
+    ? 'Scripted clinic in this tab.'
     : gemini
       ? 'Requests send text to Gemini and use API quota.'
       : 'Rule-based agent. No Gemini connection.';
@@ -179,9 +179,13 @@ socket.onmessage = (event) => {
   $('count').textContent = s.recovered;
   $('queue').textContent = s.queue.length;
   $('moved').textContent = s.moved;
-  $('impact').textContent = s.moved
+  const recoveredLine = s.moved
     ? `Visits brought forward by ${s.minutesEarlier % 60 === 0 ? s.minutesEarlier / 60 + ' hours' : s.minutesEarlier + ' minutes'} in total. Moves do not count as new bookings.`
     : 'Only a new waitlist booking counts as recovered.';
+  $('impact').textContent =
+    s.recovered + s.moved > 0
+      ? `Front-desk workload avoided: ${s.recovered + s.moved} phone call${s.recovered + s.moved > 1 ? 's' : ''} not made. ${recoveredLine}`
+      : recoveredLine;
   const recipient = s.queue.find((w) => w.status === 'offered');
   const recipientName = recipient && names[recipient.ending];
   let guide;
@@ -205,7 +209,10 @@ socket.onmessage = (event) => {
         ]
       : ['No active hold', 'Check the front desk for remaining openings. Start over to try another outcome.'];
   } else if (!s.slots.some((slot) => slot.ending === '006')) {
-    guide = ['1 · Book on Phone A', 'Select Book tomorrow, review the exact time, then select Yes.'];
+    guide = [
+      '1 · Book on Phone A',
+      'Select Book tomorrow, review the exact time, then select Yes. Or type “book a follow-up tomorrow at 2 pm”.',
+    ];
   } else if (!s.queue.length) {
     guide = ['2 · Join on Phone B', 'Select Join waitlist, review SMS consent, then select Yes on B.'];
   } else guide = ['3 · Cancel on Phone A', 'Select Cancel appointment, then Yes. Watch for the text on B.'];
