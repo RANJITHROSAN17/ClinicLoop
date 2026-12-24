@@ -37,7 +37,34 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!d.getElementById('metrics').children.length) errors.push('no metrics rendered');
   if (!d.getElementById('rows').children.length) errors.push('no schedule rows');
   if (d.getElementById('demo').hidden) errors.push('simulate button hidden in demo mode');
-  console.log('staff.html + dashboard:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (renders metrics, schedule, activity)');
+  // front-desk action loop: cancel from the desk, then claim the simulated SMS reply
+  let cancelBtn = null, dayTried = 0;
+  while (!cancelBtn && dayTried < 10) {
+    cancelBtn = d.querySelector('#rows [data-desk-cancel]');
+    if (!cancelBtn) {
+      const next = d.querySelector('#dates .arrow[data-step="7"]');
+      if (!next || next.disabled) break;
+      next.click();
+      dayTried++;
+      await wait(10);
+    }
+  }
+  if (!cancelBtn) errors.push('no desk cancel action');
+  else {
+    cancelBtn.click();
+    await wait(50);
+    if (!d.querySelector('#attention .desk-note')) errors.push('no desk notice after cancel');
+    const cont = d.getElementById('continue');
+    if (!cont || !cont.textContent.includes('SMS')) errors.push('no claim step after desk cancel');
+    else {
+      cont.click();
+      await wait(50);
+      if (d.querySelector('#attention .desk-hold')) errors.push('hold not cleared after claim');
+      const recovered = [...d.querySelectorAll('.metric b')].map((b) => b.textContent)[3];
+      if (recovered !== '1') errors.push('recovered metric after desk loop: ' + recovered);
+    }
+  }
+  console.log('staff.html + dashboard:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (renders, desk cancel → offer → claim loop, metrics)');
   if (errors.length) process.exitCode = 1;
 }
 

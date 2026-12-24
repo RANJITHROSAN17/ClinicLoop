@@ -79,6 +79,19 @@ function send(text, mode = 'voice') {
 function focusChat() {
   if (innerWidth <= 830) document.querySelector('.assistant').scrollIntoView({ block: 'start' });
 }
+function guideToPicker() {
+  // Make the time picker the obvious next step instead of silently scrolling to it.
+  const picker = document.querySelector('.picker');
+  picker.classList.add('attention');
+  setTimeout(() => picker.classList.remove('attention'), 4000);
+  bubble(
+    visit
+      ? 'Of course. Pick a new time under “Choose a new time” and I’ll confirm the move before anything changes.'
+      : 'Here are the open times. Pick one and I’ll confirm before booking.',
+  );
+  if (innerWidth <= 830) picker.scrollIntoView({ block: 'center' });
+  $('days').firstChild?.focus();
+}
 function renderPicker() {
   for (const id of ['days', 'times']) $(id).replaceChildren();
   for (let d = 0; d < 2; d++)
@@ -117,10 +130,7 @@ function render() {
     }
     $('type').value = visit.type;
     lastType = visit.type;
-    button('manage', 'Reschedule', () => {
-      $('days').scrollIntoView({ block: 'center' });
-      $('days').firstChild.focus();
-    });
+    button('manage', 'Reschedule', guideToPicker);
     button('manage', 'Cancel visit', () => {
       send('Cancel my appointment.');
       focusChat();
@@ -130,8 +140,7 @@ function render() {
     const again = lastType && $('type').querySelector(`[value="${lastType}"]`).textContent;
     button('manage', again ? 'Book again · ' + again : 'Book a visit', () => {
       if (lastType) $('type').value = lastType;
-      $('type').scrollIntoView({ block: 'center' });
-      $('days').firstChild?.focus();
+      guideToPicker();
     });
   }
   if (waiting) {
@@ -162,10 +171,7 @@ function render() {
       };
   for (const [label, text] of Object.entries(choices))
     button('choices', label, () => send(text ?? `Book a ${name($('type').value)} tomorrow.`));
-  button('choices', visit ? 'Move visit' : 'Browse times', () => {
-    $('type').scrollIntoView({ block: 'center' });
-    $('days').firstChild.focus();
-  });
+  button('choices', visit ? 'Move visit' : 'Browse times', guideToPicker);
 }
 $('type').onchange = renderPicker;
 function countdown() {

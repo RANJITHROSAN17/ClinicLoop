@@ -121,6 +121,7 @@ Follow a complete [cancellation and handoff test](tests/integration/cancellation
 | :--- | :--- |
 | Exercise the WebSocket server and watch the schedule change | [Local development](docs/development.md) · `npm run simulator` |
 | Check types, compile, run the test suite and audit production dependencies | `npm run verify` · [CI workflow](.github/workflows/ci.yml) |
+| Verify the Twilio webhook contract locally (signed /voice TwiML, SMS inbound/status, dashboard auth) with mock providers | `npm run verify:twilio` · no credentials or phone traffic |
 | Test one synthetic tool request without Twilio | [Model configuration](.env.example) · `npm run check:model` uses model quota |
 | Deploy with Node.js or Docker and connect a Twilio number | [Launch guide](docs/launch.md) · [Compose configuration](compose.yaml) |
 | Verify configuration and database integrity without calling providers | `npm run preflight` in the configured release environment |
