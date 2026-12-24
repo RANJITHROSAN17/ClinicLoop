@@ -130,7 +130,7 @@ function render() {
     if (s.status === 'booked')
       return `<button type="button" class="row-action danger" data-desk-cancel="${s.at}">Cancel visit</button>`;
     if (s.status === 'available')
-      return `<button type="button" class="row-action" data-desk-offer="${s.at}">Offer to waitlist</button>`;
+      return `<button type="button" class="row-action" data-desk-offer="${s.at}">Offer to first in line</button>`;
     return '';
   };
   $('rows').innerHTML =
@@ -142,14 +142,31 @@ function render() {
       )
       .join('') || '<div class="empty">No matching appointments.</div>');
   $('summary').textContent = `${selected || 'No upcoming dates'} · ${rows.length} slots · ${data.zone}`;
+  const term = ($('waitlistSearch').value || '').trim().toLowerCase();
+  const digits = term.replace(/\D/g, '');
+  const shownQueue = queue.filter(
+    (w) =>
+      !term ||
+      (digits && w.ending.includes(digits)) ||
+      w.type.replaceAll('_', ' ').includes(term) ||
+      w.status.includes(term),
+  );
+  const offerControls = (w) => {
+    if (!window.pagesDemo || w.status !== 'waiting') return '';
+    const options = slots.filter((s) => s.status === 'available' && s.type === w.type);
+    if (!options.length)
+      return '<div class="queue-offer"><em>No open times for this visit type yet.</em></div>';
+    return `<div class="queue-offer"><select data-slot-for="${w.ending}" aria-label="Choose an opening for •••${w.ending}">${options.map((s) => `<option value="${s.at}">${time(s.at)} · ${day(s.at)}</option>`).join('')}</select><button type="button" class="row-action" data-offer-send="${w.ending}">Send offer</button></div>`;
+  };
   $('queue').innerHTML =
     '<div class="row heading"><span class="ending">Caller</span><span>Appointment</span><span>Window</span><span>Status</span></div>' +
-    (queue
+    (shownQueue
       .map(
         (w) =>
-          `<div class="row">${masked(w.ending)}${service(w.type)}<span>${day(w.start)} – ${day(w.end)}</span>${badge(w.status)}</div>`,
+          `<div class="row">${masked(w.ending)}${service(w.type)}<span>${day(w.start)} – ${day(w.end)}</span><div>${badge(w.status)}${offerControls(w)}</div></div>`,
       )
-      .join('') || '<div class="empty">No waiting callers.</div>');
+      .join('') ||
+      `<div class="empty">${queue.length ? 'No waitlist entries match this search.' : 'No waiting callers.'}</div>`);
   $('voiceLabel').innerHTML = icon('wave') + 'Voice agent';
   const latest = events.find((e) => e.kind === 'call');
   $('voiceStatus').textContent = demo
@@ -331,6 +348,14 @@ $('dates').onclick = (e) => {
     selected = [...new Set(slots.map((s) => day(s.at)))][offset];
   }
   render();
+};
+$('waitlistSearch').oninput = render;
+$('queue').onclick = (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || !window.pagesDemo || !btn.dataset.offerSend) return;
+  const ending = btn.dataset.offerSend;
+  const select = $('queue').querySelector(`[data-slot-for="${ending}"]`);
+  if (select && select.value) practice({ action: 'deskOfferTo', at: select.value, ending });
 };
 $('rows').onclick = (e) => {
   const btn = e.target.closest('button');

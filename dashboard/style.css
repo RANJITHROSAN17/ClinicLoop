@@ -785,3 +785,56 @@ footer {
 .row-action.danger:hover {
   background: #fdf3f3;
 }
+
+/* Waitlist: search, hint and targeted offer controls */
+#waitlistSearch {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid #dbe3e5;
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-width: 0;
+  width: min(260px, 46%);
+  background: #f8fafa;
+}
+#waitlistSearch:focus {
+  outline: none;
+  border-color: var(--green);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(18, 160, 140, 0.15);
+}
+#waitlist .hint {
+  margin: 0;
+  padding: 0 24px 14px;
+  font-size: 12px;
+  color: var(--sub);
+}
+#queue .row {
+  grid-template-columns: 0.9fr 1.1fr 1.1fr 1.5fr;
+}
+.queue-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: flex-start;
+}
+.queue-offer select {
+  width: 100%;
+  max-width: 220px;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.queue-offer em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--sub);
+}
+@media (max-width: 540px) {
+  #queue .row {
+    grid-template-columns: 1fr 1.5fr;
+  }
+  #waitlistSearch {
+    width: 100%;
+  }
+}

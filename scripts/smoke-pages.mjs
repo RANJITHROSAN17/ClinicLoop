@@ -81,6 +81,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (d.getElementById('badge').textContent !== 'Booked') errors.push('move did not complete');
     }
   }
+  // booking shows a confirmation text; waitlist shows queue position; desk card present
+  if (![...d.querySelectorAll('#log .sms')].some((e) => e.textContent.includes('Appointment confirmed:')))
+    errors.push('confirmation text missing after booking');
+  if (!d.querySelector('.desk-card')) errors.push('Prefer a person card missing');
+  if (!d.querySelector('.policy-note')) errors.push('policy note missing');
   // Twilio showcase is present; live-call CTA stays hidden without the clinic server
   if (!d.getElementById('twilio')) errors.push('Twilio section missing');
   if (!d.getElementById('callCta')?.hidden) errors.push('call CTA should be hidden without the server');

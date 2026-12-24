@@ -1295,3 +1295,26 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* Front-desk contact card + policy clarity */
+.policy-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.desk-card {
+  padding: 24px;
+}
+.desk-card h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: var(--pine);
+}
+.desk-card p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.desk-card p:last-child {
+  margin-bottom: 0;
+}

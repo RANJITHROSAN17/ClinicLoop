@@ -64,7 +64,37 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (recovered !== '1') errors.push('recovered metric after desk loop: ' + recovered);
     }
   }
-  console.log('staff.html + dashboard:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (renders, desk cancel → offer → claim loop, metrics)');
+  // waitlist: search + offer a specific opening to a specific caller
+  {
+    w.location.hash = 'waitlist';
+    w.dispatchEvent(new w.Event('hashchange'));
+    await wait(30);
+    const rows = () => d.querySelectorAll('#queue .row:not(.heading)').length;
+    if (rows() < 1) errors.push('no waitlist rows');
+    const search = d.getElementById('waitlistSearch');
+    search.value = 'zzz';
+    search.dispatchEvent(new w.Event('input'));
+    await wait(20);
+    if (!d.getElementById('queue').textContent.includes('No waitlist entries match'))
+      errors.push('search no-match state missing');
+    search.value = 'vaccination';
+    search.dispatchEvent(new w.Event('input'));
+    await wait(20);
+    if (rows() !== 1) errors.push('type search rows: ' + rows());
+    search.value = '';
+    search.dispatchEvent(new w.Event('input'));
+    await wait(20);
+    const btn = d.querySelector('#queue [data-offer-send]');
+    if (!btn) errors.push('no targeted offer button');
+    else {
+      btn.click();
+      await wait(50);
+      const notice = d.querySelector('#attention .desk-note');
+      if (!notice || !notice.textContent.includes('held for'))
+        errors.push('targeted offer notice: ' + (notice && notice.textContent));
+    }
+  }
+  console.log('staff.html + dashboard:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (renders, desk loop, waitlist search + targeted offer)');
   if (errors.length) process.exitCode = 1;
 }
 

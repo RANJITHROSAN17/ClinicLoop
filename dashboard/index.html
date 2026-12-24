@@ -105,8 +105,18 @@
         <section id="waitlist" class="panel" hidden>
           <div class="head">
             <h2>Waitlist</h2>
-            <span>Earliest requests first</span>
+            <input
+              id="waitlistSearch"
+              type="search"
+              placeholder="Search last digits or visit type"
+              aria-label="Search the waitlist"
+              autocomplete="off"
+            />
           </div>
+          <p class="hint">
+            Earliest requests first. To offer one waiting caller a specific opening, choose a time in
+            their row and select Send offer.
+          </p>
           <div id="queue"></div>
         </section>
       </div>
