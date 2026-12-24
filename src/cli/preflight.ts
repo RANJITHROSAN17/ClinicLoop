@@ -1,6 +1,7 @@
 import '../config.js';
 import { DATABASE_PATH } from '../config.js';
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import twilio from 'twilio';
 import { createAgentProvider } from '../agent/llm.js';
@@ -19,6 +20,13 @@ async function check() {
   const agent = createAgentProvider();
   const sms = createSmsTransport();
   if (!browser) normalizePhoneE164(process.env.TWILIO_FROM_NUMBER);
+  if (browser) {
+    // /call/ serves the Twilio Voice SDK and its page from the runtime tree; verify both shipped.
+    if (!existsSync(resolve('node_modules/@twilio/voice-sdk/dist/twilio.min.js')))
+      throw new Error('Twilio Voice SDK bundle missing. Keep production dependencies installed for /call/sdk.js.');
+    if (!existsSync(resolve('call/index.html')))
+      throw new Error('Keep the call/ directory in the runtime for /call/.');
+  }
   console.log(
     `Configuration valid: ${agent.mode}, SMS ${sms.mode}, browser calling ${browser ? 'enabled' : 'off'}.`,
   );

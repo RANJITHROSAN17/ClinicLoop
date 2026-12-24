@@ -12,10 +12,10 @@
       content="ClinicLoop recovers cancelled clinic appointments by offering the opening to the right waitlisted patient by text — no apps, no phone trees."
     />
     <title>ClinicLoop · Every opening finds a patient</title>
-    <link rel="stylesheet" href="pages/home.css?v=57b738172442" />
+    <link rel="stylesheet" href="pages/home.css?v=8a082531b6fe" />
     <script defer src="pages/room.js?v=03f344248cb0"></script>
     <script defer src="pages/connect.js?v=0dccb566d1ad"></script>
-    <script defer src="pages/patient.js?v=67750cf7e282"></script>
+    <script defer src="pages/patient.js?v=7a4c4d253055"></script>
   </head>
   <body>
     <header class="nav">
@@ -24,8 +24,6 @@
         <nav class="nav-links" aria-label="Main">
           <a href="#how">How it works</a>
           <a href="#assistant">Patient assistant</a>
-          <a href="#scenarios">Real situations</a>
-          <a href="#front-desk">Front desk</a>
         </nav>
         <div class="nav-cta">
           <a class="btn btn-ghost btn-sm" id="launch" href="staff.html">Staff console</a>
@@ -140,6 +138,62 @@
                 frees their old time for the next in line.
               </p>
               <span class="tag">Slot recovered</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Built on Twilio -->
+      <section class="section twilio-section" id="twilio">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Built on Twilio</span>
+            <h2>Real phone calls. Real text messages.</h2>
+            <p>
+              ClinicLoop runs on Twilio from the first ring to the recovered booking. Every webhook is
+              signature-checked, and nothing changes until the patient confirms it.
+            </p>
+          </div>
+          <div class="twilio-flow" aria-label="How a recovered booking flows through Twilio">
+            <span class="flow-chip">Patient calls</span>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <span class="flow-chip">ConversationRelay</span>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <span class="flow-chip">AI scheduling assistant</span>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <span class="flow-chip">Scheduling engine</span>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <span class="flow-chip">Programmable Messaging</span>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <span class="flow-chip">Waitlisted patient</span>
+          </div>
+          <div class="twilio-grid">
+            <article class="twilio-card">
+              <span class="twilio-tag">Voice</span>
+              <h3>Twilio ConversationRelay</h3>
+              <p>
+                Patients call the clinic number and speak naturally — English or தமிழ்.
+                ConversationRelay streams the call to the assistant, which reads every change back
+                before it acts.
+              </p>
+            </article>
+            <article class="twilio-card">
+              <span class="twilio-tag">SMS</span>
+              <h3>Twilio Programmable Messaging</h3>
+              <p>
+                Waitlist offers go out as text messages. YES, MOVE or PASS replies return to a signed
+                webhook, and every code is bound to the recipient’s number.
+              </p>
+            </article>
+            <article class="twilio-card">
+              <span class="twilio-tag">Browser calling</span>
+              <h3>Twilio Voice SDK</h3>
+              <p>
+                The Voice SDK places a real call from the browser to the same assistant that answers
+                the clinic number.
+              </p>
+              <a class="btn btn-primary btn-sm" id="callCta" href="call/" hidden>Call the clinic →</a>
+              <span class="twilio-note" id="callNote">Available when the clinic server is connected.</span>
             </article>
           </div>
         </div>
@@ -397,7 +451,6 @@
           <a href="#assistant">Patient assistant</a>
           <a id="launch3" href="staff.html">Front-desk dashboard</a>
           <a href="judge/">Live recovery walkthrough</a>
-          <a href="judge/?chain=1">Three-caller story</a>
         </nav>
         <p class="footer-note">
           Tambaram Care Clinic is a fictional clinic. Fictional details only — no real patients, calls or

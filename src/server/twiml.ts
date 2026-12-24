@@ -54,7 +54,7 @@ export function buildConversationRelayTwiml(
   const timezone = options.timezone ?? CLINIC_TIMEZONE;
   const welcomeGreeting =
     options.welcomeGreeting ??
-    `Welcome to ${clinicName}. I’m the AI scheduling assistant for this demo. Please don’t share health details. ${bilingual ? 'Press 2 for Tamil or 1 for Indian English.' : 'How can I help with your appointment?'}`;
+    `Welcome to ${clinicName}. I’m the AI scheduling assistant. Please don’t share health details. ${bilingual ? 'Press 2 for Tamil or 1 for Indian English.' : 'How can I help with your appointment?'}`;
   if (welcomeGreeting.length < 1 || welcomeGreeting.length > 300)
     throw new Error('Conversation Relay greeting must be 1 to 300 characters.');
 
