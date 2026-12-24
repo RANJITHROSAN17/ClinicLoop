@@ -2,6 +2,18 @@
 
 **Track 1: The Voice AI Agent**
 
+## Devpost form fields — paste ready
+
+| Field | Value |
+|---|---|
+| **Project name** (45/60 chars) | `ClinicLoop — Every Cancellation Finds a Patient` |
+| **Elevator pitch** (196/200 chars) | `A voice AI receptionist for small clinics, built on Twilio. Patients book, move or cancel by phone — every cancelled slot is recovered by SMS to the right waitlisted patient. No app, no phone tag.` |
+| **Thumbnail** (3:2, 1500×1000, 378 KB) | Upload [`assets/devpost-thumbnail.png`](assets/devpost-thumbnail.png) |
+| **Built with tags** | `twilio` `conversationrelay` `twilio-voice-sdk` `programmable-messaging` `gemini` `typescript` `node.js` `express` `sqlite` `websocket` |
+| **Try it links** | Site `https://ranjithrosan17.github.io/ClinicLoop/` · Judge guide `https://ranjithrosan17.github.io/ClinicLoop/judges.html` · Live walkthrough `https://ranjithrosan17.github.io/ClinicLoop/judge/` |
+| **Testing access** (private field) | Paste the “Judge testing access” block from [submission.md](submission.md#judge-testing-access--fill-in-privately-in-devpost) **after** filling in the tested phone number and the /call/ link with its Basic-auth credentials. |
+| **Video** | Public YouTube URL of the <3:00 edit recorded per [demo-script.md](demo-script.md). |
+
 **Short pitch:** A shift changes. One caller cancels by voice, a second patient moves their visit earlier, and a third takes the freed time. ClinicLoop connects them — over a phone call and a text message, with no app and no account.
 
 **Try it now:** [Product site](https://ranjithrosan17.github.io/ClinicLoop/) · [Judge guide](https://ranjithrosan17.github.io/ClinicLoop/judges.html) · [Live in-browser recovery walkthrough](https://ranjithrosan17.github.io/ClinicLoop/judge/) · MIT-licensed source: [github.com/RANJITHROSAN17/ClinicLoop](https://github.com/RANJITHROSAN17/ClinicLoop)
