@@ -178,3 +178,29 @@ button:disabled {
     padding: 28px 22px;
   }
 }
+
+.try-card {
+  margin-top: 22px;
+  background: #f8f6f1;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+.try-card h2 {
+  font-size: 15px;
+  letter-spacing: 0;
+  color: var(--pine);
+  margin: 0 0 10px;
+}
+.try-card ol {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  font-size: 14px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.try-card .fine {
+  margin: 0;
+}

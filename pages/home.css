@@ -1197,3 +1197,101 @@ footer {
     0 0 0 4px rgba(18, 160, 140, 0.25),
     var(--shadow);
 }
+
+/* Judge guide page */
+.judge-section {
+  padding-top: 30px;
+}
+.judge-section:first-of-type {
+  padding-bottom: 30px;
+}
+.judge-head {
+  margin-bottom: 30px;
+}
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.access-card {
+  padding: 26px 24px;
+}
+.access-num {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--mint);
+  color: var(--teal);
+  font-weight: 800;
+  font-size: 17px;
+  margin-bottom: 14px;
+}
+.access-card h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--pine);
+}
+.access-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.access-card .fine {
+  font-size: 13px;
+  margin: 0;
+}
+.access-card .btn {
+  margin-right: 6px;
+}
+.drive-list {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 52rem;
+}
+.drive-list li {
+  font-size: 16px;
+  color: var(--muted);
+}
+.drive-list b {
+  color: var(--pine);
+}
+.drive-list code,
+.criteria-card code {
+  background: var(--mint);
+  color: var(--pine);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.9em;
+}
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.criteria-card {
+  padding: 24px;
+}
+.criteria-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: var(--pine);
+}
+.criteria-card p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.privacy a {
+  color: #9bffdd;
+}
+@media (max-width: 1020px) {
+  .access-grid,
+  .criteria-grid {
+    grid-template-columns: 1fr;
+  }
+}

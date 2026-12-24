@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://ranjithrosan17.github.io/ClinicLoop/"><strong>Try in browser</strong></a> &nbsp;·&nbsp;
+  <a href="https://ranjithrosan17.github.io/ClinicLoop/judges.html"><strong>For judges</strong></a> &nbsp;·&nbsp;
   <a href="#try-the-demo">Run locally</a> &nbsp;·&nbsp;
   <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
   <a href="docs/architecture.md">Architecture</a> &nbsp;·&nbsp;

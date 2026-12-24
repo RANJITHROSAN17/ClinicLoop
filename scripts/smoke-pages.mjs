@@ -157,4 +157,25 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('index.html SMS offer:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (SMS bubble, reply buttons, held-offer badge, countdown, PASS wiring)');
   if (errors.length) process.exitCode = 1;
 }
+
+// ---- judges.html: judge guide page contract ----
+{
+  const dom = new JSDOM(readFileSync('judges.html', 'utf8'), {
+    url: 'https://example.test/ClinicLoop/judges.html',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  });
+  const w = dom.window;
+  w.eval(readFileSync('pages/judges.js', 'utf8'));
+  const d = w.document;
+  const errors = [];
+  if (d.querySelectorAll('.access-card').length !== 3) errors.push('expected 3 access cards');
+  if (d.querySelectorAll('.drive-list li').length !== 4) errors.push('expected 4 test-drive steps');
+  if (d.querySelectorAll('.criteria-card').length !== 6) errors.push('expected 6 criteria cards');
+  if (!d.getElementById('callCta').hidden) errors.push('call CTA should be hidden without the server');
+  if (d.getElementById('callNote').hidden) errors.push('call note should show without the server');
+  if (!d.body.textContent.includes('testing access')) errors.push('testing access direction missing');
+  console.log('judges.html:', errors.length ? 'FAIL\n  - ' + errors.join('\n  - ') : 'OK (access cards, test drive, criteria, server-only CTA)');
+  if (errors.length) process.exitCode = 1;
+}
 process.exit(process.exitCode || 0);

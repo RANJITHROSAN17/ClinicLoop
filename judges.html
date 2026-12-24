@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+    />
+    <title>ClinicLoop · For judges</title>
+    <link rel="stylesheet" href="pages/home.css?v=3ba0720617e1" />
+    <script defer src="pages/judges.js?v=de92aac2d82a"></script>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-in">
+        <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">∞</span> ClinicLoop</a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="./#assistant">Patient assistant</a>
+          <a href="judge/">Live recovery</a>
+        </nav>
+        <div class="nav-cta">
+          <a class="btn btn-ghost btn-sm" href="staff.html">Staff console</a>
+          <a class="btn btn-primary btn-sm" href="judge/?chain=1">Watch a live recovery</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section judge-section">
+        <div class="wrap">
+          <div class="section-head judge-head">
+            <span class="eyebrow">Twilio Voice AI Hackathon · Track 1</span>
+            <h2>Judges start here.</h2>
+            <p>
+              ClinicLoop is a voice-first scheduling line for small clinics, built on Twilio
+              ConversationRelay. Callers book, move and cancel appointments in plain words — and when
+              someone cancels, the freed time is offered by text to the right waitlisted patient
+              automatically. Three ways to test it, below.
+            </p>
+          </div>
+          <div class="access-grid">
+            <article class="card access-card">
+              <span class="access-num" aria-hidden="true">1</span>
+              <h3>Call the clinic line</h3>
+              <p>
+                The tested phone number and dialing instructions are in the Devpost submission’s
+                <b>testing access</b> section. English; clinic times are in IST. No login for the phone
+                route.
+              </p>
+              <p class="fine">Fictional clinic — please don’t share any real patient or medical information.</p>
+            </article>
+            <article class="card access-card">
+              <span class="access-num" aria-hidden="true">2</span>
+              <h3>Call from the browser</h3>
+              <p>
+                The Twilio Voice SDK page places a real call to the same assistant — the hosted
+                trigger link from the submission. Basic-auth credentials are in testing access.
+              </p>
+              <a class="btn btn-primary btn-sm" id="callCta" href="call/" hidden>Open the call page →</a>
+              <p class="fine" id="callNote">Available on the connected clinic server.</p>
+            </article>
+            <article class="card access-card">
+              <span class="access-num" aria-hidden="true">3</span>
+              <h3>Instant walkthrough</h3>
+              <p>
+                No phone needed: run the full recovery loop live in this browser — two callers, one
+                opening, with the exact same scheduling rules.
+              </p>
+              <a class="btn btn-ghost btn-sm" href="judge/">Two-phone walkthrough →</a>
+              <a class="btn btn-ghost btn-sm" href="judge/?chain=1">Three-caller story →</a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section judge-section">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Test drive</span>
+            <h2>Three minutes on the phone.</h2>
+          </div>
+          <ol class="drive-list">
+            <li>
+              <b>Book with an interruption.</b> Ask “What general consultations are open tomorrow
+              morning?” Pick a time. While the assistant reads it back, interrupt: “Actually, can we
+              do the following morning?” — the stale answer is discarded and nothing is written.
+              Confirm only after hearing the corrected time.
+            </li>
+            <li>
+              <b>Check persistence.</b> Say “Check my schedule.” The assistant reads the exact booked
+              time from the database — hang up and call back from the same number to confirm it
+              survives the call.
+            </li>
+            <li>
+              <b>Cancel — carefully.</b> Say “Cancel my appointment.” First answer “No” and check your
+              schedule: nothing changed. Ask again, then say “Yes” after the full read-back. The
+              booking is released, held for 15 minutes, and offered by SMS to the waitlisted caller
+              next in line.
+            </li>
+            <li>
+              <b>Optional, with a second consenting phone:</b> join the SMS waitlist before step 3,
+              then when the offer arrives, reply with the exact code — <code>YES</code> books,
+              <code>MOVE</code> brings a later visit earlier without double-booking,
+              <code>PASS</code> skips only this opening. Only the invited number can answer.
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section judge-section">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">What to look for</span>
+            <h2>Built for every judging criterion.</h2>
+          </div>
+          <div class="criteria-grid">
+            <article class="card criteria-card">
+              <h3>Technological implementation</h3>
+              <p>
+                Twilio ConversationRelay over a signed WebSocket — real-time speech, natural
+                interruption handling that also invalidates pending writes. Gemini with strict tool
+                calling; the model proposes, deterministic TypeScript and SQLite own every write.
+                Twilio Programmable Messaging with an idempotent outbox and signed inbound webhooks.
+              </p>
+            </article>
+            <article class="card criteria-card">
+              <h3>Design</h3>
+              <p>
+                One-sentence greeting, plain-language turns, exact read-backs with local times, a
+                separate yes before anything changes, “repeat” replays confirmations, and silence or
+                errors reprompt gracefully instead of failing the call.
+              </p>
+            </article>
+            <article class="card criteria-card">
+              <h3>Potential impact</h3>
+              <p>
+                A real daily problem for small clinics: every cancellation either becomes another
+                patient’s earlier visit or stays lost to phone tag. No app, no account — patients use
+                the phone calls and texts they already know.
+              </p>
+            </article>
+            <article class="card criteria-card">
+              <h3>Innovation</h3>
+              <p>
+                Beyond a booking bot: one cancellation can help two patients. Sender-bound one-time
+                codes, 15-minute holds that roll to the next caller, MOVE without double-booking, and
+                recovery counted honestly — new bookings and earlier visits reported separately.
+              </p>
+            </article>
+            <article class="card criteria-card">
+              <h3>Presentation</h3>
+              <p>
+                A live call in the first seconds of the video, this page as the testing hub, and a
+                product site where every persona — patient, front desk, owner — has their own view.
+              </p>
+            </article>
+            <article class="card criteria-card">
+              <h3>Safety by default</h3>
+              <p>
+                Signed webhooks on every route, rate limits and caller allowlists, masked numbers in
+                logs, no transcript storage, no medical advice — and the whole integration is
+                verifiable offline with <code>npm run verify:twilio</code>.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section judge-section">
+        <div class="wrap">
+          <div class="privacy">
+            <span class="eyebrow">Under the hood</span>
+            <h2>One loop, end to end.</h2>
+            <div class="twilio-flow" aria-label="Architecture flow">
+              <span class="flow-chip">Caller</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-chip">ConversationRelay (STT · TTS · turn-taking)</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-chip">Gemini orchestrator + strict tools</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-chip">Scheduling engine · SQLite transactions</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-chip">Outbox → Twilio Messaging</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-chip">Waitlisted patient</span>
+            </div>
+            <p>
+              Every arrow is a signed, validated boundary. The model can read and propose; it cannot
+              write. The full architecture write-up, including the claim-code transaction and the
+              outbox lease, is in
+              <a href="https://github.com/RANJITHROSAN17/ClinicLoop/blob/main/docs/architecture.md">docs/architecture.md</a>,
+              and the source is MIT-licensed at
+              <a href="https://github.com/RANJITHROSAN17/ClinicLoop">github.com/RANJITHROSAN17/ClinicLoop</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap footer-in">
+        <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">∞</span> ClinicLoop</a>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="./#assistant">Patient assistant</a>
+          <a href="staff.html">Front-desk dashboard</a>
+          <a href="judge/">Live recovery walkthrough</a>
+        </nav>
+        <p class="footer-note">
+          Tambaram Care Clinic is a fictional clinic. Fictional details only — no real patients, calls
+          or text messages. The phone line is a hackathon demonstration and handles scheduling only,
+          never medical advice.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
