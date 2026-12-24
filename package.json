@@ -25,7 +25,8 @@
     "verify:twilio": "npm run build && node scripts/verify-twilio.mjs",
     "check:model": "tsx src/cli/preflight.ts --model-only",
     "judge": "tsx src/simulator/judge-server.ts",
-    "judge:gemini": "tsx src/simulator/judge-server.ts --gemini"
+    "judge:gemini": "tsx src/simulator/judge-server.ts --gemini",
+    "judge-access": "tsx src/cli/judge-access.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

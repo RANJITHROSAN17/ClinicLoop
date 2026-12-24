@@ -17,6 +17,8 @@
 
 ## Judge testing access — fill in privately in Devpost
 
+Generate the exact private-field text with `npm run judge-access` on the deployed environment (see [launch.md](launch.md#judge-access-for-the-devpost-field-dial-in-number-andor-browser-call)); hand-fill the placeholders below only if you are not using it.
+
 > Call **[tested international number]** from a phone with caller ID enabled. English; clinic times are in India time. No login for the phone route. This is a fictional scheduling demo. Use no patient or medical information. Normal call and text charges may apply. **[State supported dialing and messaging regions and whether SMS is live.]**
 >
 > 1. Ask “What general consultations are open tomorrow morning?” Choose an offered time. Interrupt the read-back with “Actually, can we do the following morning?” Confirm only after hearing the corrected time.
