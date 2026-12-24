@@ -38,7 +38,7 @@ When a slot opens, the oldest eligible waitlisted patient gets a 15-minute hold 
 
 Staff get a live console: the day's schedule, held offers with countdowns, an activity log — and the ability to search the waitlist and offer a specific opening to a specific caller. Patients get an immediate confirmation text, their live queue position ("you're #2 in line"), one-tap rescheduling, and a visible front-desk line as a human fallback.
 
-## How I built it
+## How we built it
 
 - **Twilio ConversationRelay** answers the call: speech recognition, text-to-speech, and turn-taking stream over a signed WebSocket to my agent server. Interruptions are real-time — when a caller talks over the assistant, the pending action is invalidated server-side, not just stopped in audio.
 - **Twilio Programmable Messaging** carries the recovery loop: waitlist offers and confirmations go out through an idempotent outbox with leases and visible retries; `YES` / `MOVE` / `PASS` replies return to a signed inbound webhook, and delivery receipts are tracked through the signed status webhook. Every Twilio request is signature-validated.
@@ -46,17 +46,25 @@ Staff get a live console: the day's schedule, held offers with countdowns, an ac
 - Behind ConversationRelay, Gemini (with an OpenAI option) proposes actions through strict read tools. Deterministic TypeScript and SQLite own every write — ownership, availability, consent, confirmation, expiry, and the claim-code transaction. **The model cannot write to the database.**
 - The same engine powers the voice agent, the patient chat, the staff console, and the hosted walkthrough, so behavior is identical everywhere: 97 automated tests, plus `npm run verify:twilio`, which proves the Twilio wiring offline — 11/11 signed-webhook checks, including rejection of forged signatures.
 
-## Challenges I ran into
+## Challenges we ran into
 
 - **Interruption is a safety problem, not an audio problem.** Stopping speech isn't enough: the server must also discard the pending proposal, because a caller who talks over the read-back may not have heard the time they were confirming.
 - **Fairness invariants.** Exactly one outstanding offer per slot; simultaneous claims must produce exactly one winner; an unanswered offer must roll forward with no inbound message at all. These are enforced in the transaction layer, not the prompt.
 - **Identical behavior without a server.** The static, no-server walkthrough judges can open instantly must mirror the live server engine exactly — same guards, same notices, same ordering.
 
-## What I learned
+## Accomplishments that we're proud of
+
+- **The full loop works end to end:** one short cancellation call books a stranger into the freed slot — proven in 97 automated tests, including simultaneous claims producing exactly one winner and unanswered offers rolling forward on their own.
+- **The Twilio wiring is provable offline:** `npm run verify:twilio` passes 11/11 signed-webhook checks, including rejection of forged signatures — judges don't have to take the integration on faith.
+- **Interruption safety:** talk over the confirmation read-back and the pending action is discarded server-side. The appointment you didn't hear can't be booked by accident.
+- **Honest metrics:** the dashboard separates new bookings from earlier visits, so "slots recovered" is never inflated.
+- **Instant judge access:** everything can be tested in the browser with no server — and the hosted walkthrough mirrors the live engine exactly, guard for guard.
+
+## What we learned
 
 Voice UX is a state-machine problem wearing a prompt's clothes. The hard parts aren't what the assistant says — they're when state changes, who is allowed to change it, and how the system recovers when a human simply doesn't reply. And trust is a feature: a confirmation text, a visible queue position, and a human phone number on the page did more for patient confidence than any model upgrade.
 
-## What's next
+## What's next for ClinicLoop — Every Cancellation Finds a Patient
 
 Appointment reminder texts, booking for family members under staff guidance, more language packs (en-IN voice is already supported by configuration), calendar-of-record integrations, and — for production — identity verification, consent and privacy review, and retention controls. Tambaram Care Clinic is fictional; ClinicLoop is a scheduling system, never a medical service.
 ```
